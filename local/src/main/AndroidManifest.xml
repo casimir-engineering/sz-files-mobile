@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Registers this module with the app (see core Feature.kt). -->
+        <meta-data android:name="com.intuition.szfiles.local.LocalFeature" android:value="szfiles.feature" />
+        <!-- Shizuku hands its binder over through this provider (used to eject SD cards and USB drives). -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+    </application>
+</manifest>

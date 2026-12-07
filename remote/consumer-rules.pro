@@ -1,0 +1,22 @@
+# Remote storage libraries use reflection and optional classes.
+-keep class net.schmizz.** { *; }
+-keep class com.hierynomus.** { *; }
+-keep class org.bouncycastle.** { *; }
+-keep class com.rapid7.** { *; }
+-keep class org.apache.commons.net.** { *; }
+-keep class net.i2p.crypto.eddsa.** { *; }
+-keep class net.engio.mbassy.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-dontwarn net.schmizz.**
+-dontwarn com.hierynomus.**
+-dontwarn org.bouncycastle.**
+-dontwarn com.rapid7.**
+-dontwarn org.apache.commons.net.**
+-dontwarn net.i2p.crypto.eddsa.**
+-dontwarn org.slf4j.**
+-dontwarn javax.naming.**
+-dontwarn sun.security.**
+-dontwarn org.ietf.jgss.**
+-dontwarn com.jcraft.**
+-dontwarn net.engio.mbassy.**
+-dontwarn javax.el.**

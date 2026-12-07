@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="sz.css"><title>Phone search</title>
+<style>
+.kb { position:absolute; left:0; right:0; bottom:0; height:300px; background:#E8EAED; padding:10px 4px 24px; display:flex; flex-direction:column; gap:10px; }
+.dark .kb { background:#2B2C30; }
+.kb .r { display:flex; gap:6px; justify-content:center; }
+.kb .k { width:34px; height:46px; border-radius:6px; background:#fff; display:flex; align-items:center; justify-content:center; font-size:20px; color:#202124; }
+.dark .kb .k { background:#45464B; color:#E8EAED; }
+.kb .k.w { width:200px; } .kb .k.m { width:52px; background:#D0D3D8; } .dark .kb .k.m { background:#5A5B60; }
+.results { position:absolute; left:0; right:0; display:flex; flex-direction:column-reverse; overflow:hidden; background:var(--surface); }
+.hl { font-weight:700; }
+.q { color:var(--on-surface); font-size:16px; flex:1; white-space:nowrap; }
+.q .w { color:var(--primary); }
+.caret { display:inline-block; width:2px; height:20px; background:var(--primary); vertical-align:-4px; margin-left:1px; }
+.rhdr { height:40px; padding-top:8px; display:flex; align-items:center; padding:0 16px; font-size:12px; font-weight:500; color:var(--on-surface-var); }
+.searchband { position:absolute; left:0; right:0; background:var(--surface); }
+</style></head>
+<body>
+<script>
+const ICON = {folder:'folder',image:'image',video:'movie',pdf:'picture_as_pdf',doc:'description',sheet:'table_chart',archive:'folder_zip'};
+const lead = f => f.ph ? `<div class="thumb ${f.ph}"></div>` : `<div class="badge" style="color:var(--t-${f.k})"><span class="ms ${f.k==='folder'?'fill':''}">${ICON[f.k]}</span></div>`;
+const row = f => `<div class="row">${lead(f)}<div class="txt"><div class="bodyLarge ell">${f.n}</div><div class="meta ell">${f.m}</div></div></div>`;
+const status = `<div class="statusbar" style="position:relative;z-index:2;background:var(--surface)"><span>9:41</span><span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>`;
+const kb = `<div class="kb">${['qwertyuiop','asdfghjkl','⇧zxcvbnm⌫'].map(r => `<div class="r">${[...r].map(c => `<div class="k ${'⇧⌫'.includes(c)?'m':''}">${c}</div>`).join('')}</div>`).join('')}
+  <div class="r"><div class="k m">?123</div><div class="k">,</div><div class="k w"></div><div class="k">.</div><div class="k m">⏎</div></div></div>`;
+</script>
+
+<div class="frame"><div class="phone light" id="a"></div><div class="caption">Typing: words became filters, best match nearest the thumb</div></div>
+<div class="frame"><div class="phone light" id="b"></div><div class="caption">Keyboard closed, scoped to a folder, “Related” results</div></div>
+
+<script>
+const A = [
+  {k:'pdf', n:'<span class="hl">Quote</span>-Q4-Shenzhen.pdf', m:'Download/WeiXin · 1.1 MB · Tue'},
+  {k:'pdf', n:'Lens <span class="hl">quot</span>ation v2.pdf', m:'Download/WeiXin · 640 KB · Mon'},
+  {k:'pdf', n:'<span class="hl">Quot</span>e_flex_rev3.pdf', m:'Pictures/WeiXin · 2.3 MB · Mon'},
+  {k:'pdf', n:'报价单 <span class="hl">quote</span> 12-01.pdf', m:'Download/WeiXin · 410 KB · Sun'},
+];
+document.getElementById('a').innerHTML = status + `
+  <div class="results" style="top:28px;bottom:${300+72+48}px">${A.map(row).join('')}</div>
+  <div class="searchband" style="bottom:300px">
+    <div class="chips"><span class="chip on"><span class="ms">check</span>PDF</span><span class="chip on"><span class="ms">check</span>WeChat</span><span class="chip">Date<span class="ms">arrow_drop_down</span></span><span class="chip">Size<span class="ms">arrow_drop_down</span></span><span class="chip">Location<span class="ms">arrow_drop_down</span></span></div>
+    <div style="padding:0 16px 8px"><div class="pill"><span class="ms">arrow_back</span><span class="q">quot <span class="w">pdf from wechat</span><span class="caret"></span></span><span class="ms">close</span></div></div>
+  </div>` + kb;
+
+const B1 = [
+  {k:'doc', n:'Rental <span class="hl">contract</span> 2026.docx', m:'Documents/Home · 88 KB · 2 Sep'},
+  {k:'pdf', n:'<span class="hl">contract</span>-signed.pdf', m:'Documents/Home · 1.9 MB · 4 Sep'},
+];
+const B2 = [
+  {k:'pdf', n:'Lease agreement Futian.pdf', m:'Documents/Home · 2.6 MB · 1 Sep'},
+  {k:'pdf', n:'租房合同 扫描件.pdf', m:'Documents/Scans · 3.4 MB · 1 Sep'},
+  {k:'image', ph:'ph8', n:'deposit-receipt.jpg', m:'Documents/Home · 1.2 MB · 2 Sep'},
+  {k:'sheet', n:'Utilities 2026.xlsx', m:'Documents/Home · 24 KB · 30 Nov'},
+];
+document.getElementById('b').innerHTML = status + `
+  <div class="results" style="top:28px;bottom:${20+72+48}px">${B1.map(row).join('')}<div class="divider" style="margin:8px 16px"></div>${B2.map(row).join('')}<div class="rhdr">Related</div></div>
+  <div class="searchband" style="bottom:20px">
+    <div class="chips"><span class="chip on"><span class="ms">check</span>In Documents<span class="ms" style="margin-left:2px">close</span></span><span class="chip">Type<span class="ms">arrow_drop_down</span></span><span class="chip">Date<span class="ms">arrow_drop_down</span></span><span class="chip">Size<span class="ms">arrow_drop_down</span></span></div>
+    <div style="padding:0 16px 8px"><div class="pill"><span class="ms">arrow_back</span><span class="q">contract</span><span class="ms">close</span></div></div>
+  </div><div class="gesture"></div>`;
+</script>
+</body></html>

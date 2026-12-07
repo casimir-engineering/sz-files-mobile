@@ -1,0 +1,39 @@
+# SZ Files MCP relay on meerkat: its own stack in /opt/stacks/files-ai, on the shared external `edge` network (the
+# ingress reaches it by name), no public ports. Public URL https://files-ai.meerkat.orgabots.com through the
+# hand-written ingress block in deploy/ingress.conf. docs/AI-ACCESS.md § Operations has deploy, update and undo.
+#
+#   /opt/stacks/files-ai/docker-compose.yml   this file (with Dockerfile, package*.json, src/ from server/mcp-relay)
+#   /opt/stacks/files-ai/data/                the signing secret and the approved apps' records (uid 10001, 0700)
+name: files-ai
+
+services:
+  relay:
+    build: .
+    image: files-ai-relay:local
+    container_name: files-ai
+    restart: unless-stopped
+    environment:
+      RELAY_PUBLIC_BASE: https://files-ai.meerkat.orgabots.com
+    volumes:
+      - ./data:/data
+    networks:
+      - edge
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=4m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 160m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+networks:
+  edge:
+    external: true

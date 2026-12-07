@@ -1,0 +1,200 @@
+/* The page around Friends' panel in SZ Files: Shenzhen 3D's colour tokens and base element styles (apps/3d/src/styles.css),
+   then the panel on the whole screen. The app pads the WebView for the system bars and the keyboard, so the safe-area
+   variables are 0 here. */
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: dark;
+  --bench: #151c20;
+  --surface: #192226;
+  --raised: #202b30;
+  --inset: #11191d;
+  --line: rgba(173, 201, 207, 0.12);
+  --line-strong: rgba(173, 201, 207, 0.22);
+  --ink: #edf2f3;
+  --secondary: #a8babf;
+  --muted: #718990;
+  --jade: #74dfb7;
+  --jade-wash: rgba(109, 221, 176, 0.09);
+  --jade-ink: #102b22;
+  --error: #ffb2a3;
+  --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  font-size: 13px;
+  font-weight: 400;
+  /* The edges the system keeps (status bar, navigation bar or gesture handle, display cutout, home indicator). The
+     app fills the whole screen and keeps its controls inside these: env() in browsers and on iOS; on Android the
+     activity's own insets, since its WebView does not report them reliably (src/core/safe-area.ts sets these). */
+  --safe-top: 0px;
+  --safe-right: 0px;
+  --safe-bottom: 0px;
+  --safe-left: 0px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bench: #f3f6f6;
+  --surface: #f7f9f9;
+  --raised: #fff;
+  --inset: #e8eeee;
+  --line: rgba(32, 64, 76, 0.12);
+  --line-strong: rgba(32, 64, 76, 0.22);
+  --ink: #1a3039;
+  --secondary: #4f6871;
+  --muted: #6b8189;
+  --jade: #197655;
+  --jade-wash: rgba(32, 136, 97, 0.08);
+  --jade-ink: #fff;
+  --error: #a63221;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: inherit;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+}
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+button:not(:disabled):hover {
+  background: var(--raised);
+}
+button:not(:disabled):active {
+  transform: translateY(1px);
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 2px;
+}
+button,
+input,
+select,
+a {
+  touch-action: manipulation;
+}
+input,
+select {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 6px 8px;
+  min-height: 30px;
+}
+input[type="number"] {
+  width: 100%;
+}
+select {
+  max-width: 100%;
+  cursor: pointer;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 13px;
+  font-weight: 600;
+}
+h3 {
+  font-size: 13px;
+  font-weight: 500;
+}
+p {
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+svg {
+  flex-shrink: 0;
+}
+
+/* SZ Files: Friends fills the screen below the app's own system bars; no dropdown edges. */
+html,
+body,
+#root {
+  height: 100%;
+  background: var(--surface);
+  color: var(--ink);
+}
+html body .szf-panel,
+html:root[data-keyboard] body .szf-panel {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-bottom: 0;
+  font-size: 14px;
+}
+.szf-settings {
+  padding: 16px;
+  font-size: 14px;
+}
+/* Friends is part of SZ Files, always on: Settings shows what is under the Enable switch. */
+.szf-settings > .szf-switch:first-child {
+  display: none;
+}
+.szf-host-note {
+  padding: 24px;
+  color: var(--secondary);
+}
+
+/* Settings' on/off rows: the label and its checkbox on one line, the checkbox at the end as in the app's own
+   settings (Shenzhen 3D's ".szf-field label" stacks a field's parts, which would put each checkbox on a line of its own). */
+.szf-field label.szf-switch,
+.szf-settings label.szf-switch {
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+}
+.szf-field label.szf-switch > span,
+.szf-settings label.szf-switch > span {
+  flex: 1;
+}
+.szf-switch input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--jade);
+}
+.szf-field label.szf-switch.compact {
+  flex-direction: row;
+  justify-content: flex-start;
+  margin-left: 0;
+}
+/* On tablets, keep settings a readable column instead of running across the whole screen. */
+.szf-settings { max-width: 760px; margin-left: auto; margin-right: auto; }
+/* On wide tablets, the panel is a centred column, like a chat app's, rather than lines across the whole screen. */
+@media (min-width: 900px) {
+  html body .szf-panel { left: calc(50% - 380px); right: calc(50% - 380px); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+}

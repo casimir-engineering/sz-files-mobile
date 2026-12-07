@@ -1,0 +1,97 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="sz.css"><title>Tablet split</title>
+<style>
+.tablet { display:flex; flex-direction:column; }
+.tsb { height:28px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; font-size:13px; font-weight:500; background:var(--sc); }
+.tsb .ms { font-size:16px; margin-left:4px; }
+.body { flex:1; display:flex; min-height:0; }
+.pane { width:280px; flex:none; padding-top:4px; overflow:hidden; }
+.content { flex:1; display:flex; flex-direction:column; position:relative; background:var(--surface); min-width:0; }
+.panes { flex:1; display:flex; min-height:0; }
+.fp { flex:1; min-width:0; position:relative; overflow:hidden; }
+.fp.active .topbar { box-shadow:inset 0 2px 0 var(--primary); }
+.eink .fp.active .topbar { box-shadow:inset 0 3px 0 #000; }
+.split { width:24px; margin:0 -12px; position:relative; z-index:2; display:flex; justify-content:center; align-items:center; }
+.split::before { content:""; position:absolute; top:0; bottom:0; left:11.5px; width:1px; background:var(--outline-var); }
+.split i { width:4px; height:32px; border-radius:2px; background:var(--outline); position:relative; }
+.row.drop { background:var(--primary-c); color:var(--on-primary-c); }
+.drag { position:absolute; width:64px; height:64px; border-radius:12px; box-shadow:0 8px 16px rgba(0,0,0,.3); transform:rotate(-4deg); }
+.drag .cnt { position:absolute; right:-8px; top:-8px; width:22px; height:22px; border-radius:50%; background:var(--primary); color:var(--on-primary); font-size:11px; font-weight:500; display:flex; align-items:center; justify-content:center; }
+.cband { position:absolute; bottom:0; padding:8px 16px 16px; }
+</style></head>
+<body>
+<script>
+const ICON = {folder:'folder',image:'image',video:'movie',pdf:'picture_as_pdf',doc:'description',sheet:'table_chart',archive:'folder_zip',cad:'view_in_ar',code:'code'};
+const lead = f => f.ph ? `<div class="thumb ${f.ph}">${f.sel ? '<span class="chk"><span class="ms">check</span></span>' : ''}</div>` : `<div class="badge" style="color:var(--t-${f.k})"><span class="ms ${f.k==='folder'?'fill':''}">${ICON[f.k]}</span></div>`;
+const row = f => `<div class="row ${f.sel?'sel':''} ${f.drop?'drop':''}">${lead(f)}<div class="txt"><div class="bodyLarge ell">${f.n}</div><div class="meta ell">${f.m}</div></div>${f.star?'<span class="ms fill s14 var">star</span>':''}</div>`;
+const L = [
+  {k:'folder', n:'Day 1 Dameisha', m:'64 items · 2 Dec'},
+  {k:'folder', n:'Day 2 Nanshan', m:'51 items · 3 Dec'},
+  {k:'image', ph:'ph5', n:'DSC_0921.jpg', m:'6.1 MB · Today', sel:1},
+  {k:'image', ph:'ph1', n:'DSC_0922.jpg', m:'5.8 MB · Today', sel:1},
+  {k:'image', ph:'ph3', n:'DSC_0923.jpg', m:'6.4 MB · Today'},
+  {k:'image', ph:'ph7', n:'DSC_0924.jpg', m:'5.2 MB · Today', star:1},
+  {k:'video', ph:'ph2', n:'boat.mp4', m:'212 MB · Yesterday'},
+  {k:'pdf', n:'tickets.pdf', m:'180 KB · 1 Dec'},
+  {k:'sheet', n:'trip-budget.xlsx', m:'22 KB · 28 Nov'},
+];
+const R = [
+  {k:'folder', n:'Backup 2025', m:'3,412 items · 12 Oct'},
+  {k:'folder', n:'Photos', m:'812 items · 30 Nov', drop:1},
+  {k:'folder', n:'Projects', m:'96 items · 5 Dec'},
+  {k:'archive', n:'firmware-v4.9.tar.zst', m:'1.8 GB · 24 Nov'},
+  {k:'cad', n:'enclosure-rev-c.step', m:'126 MB · 4 Dec'},
+  {k:'pdf', n:'manual.pdf', m:'4.4 MB · 1 Nov'},
+  {k:'code', n:'notes.md', m:'3 KB · 1 Nov'},
+];
+const pb = (icon, crumbs) => `<div class="pathpill"><span class="ms s20 var">${icon}</span>${crumbs.map((c,i) => `<span class="ms sep">chevron_right</span><span class="${i===crumbs.length-1?'cur':'crumb'}">${c}</span>`).join('')}</div>`;
+</script>
+
+<div class="frame"><div class="tablet light" id="a"></div><div class="caption" style="width:1280px">Tablet, landscape: permanent left pane, 2 tabs, split side by side; dragging 2 photos onto “Photos” on the USB drive</div></div>
+
+<script>
+document.getElementById('a').innerHTML = `
+<div class="tsb"><span>9:41</span><span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+<div class="body">
+  <div class="pane">
+    <div class="pitem"><span class="ms">schedule</span>Recent</div>
+    <div class="pitem"><span class="ms">star</span>Starred</div>
+    <div class="pitem"><span class="ms">home</span>Home</div>
+    <div class="pitem"><span class="ms">description</span>Documents</div>
+    <div class="pitem"><span class="ms">download</span>Downloads</div>
+    <div class="pitem"><span class="ms">music_note</span>Music</div>
+    <div class="pitem sel"><span class="ms fill">image</span>Pictures</div>
+    <div class="pitem"><span class="ms">movie</span>Videos</div>
+    <div class="pitem"><span class="ms">delete</span>Trash</div>
+    <div class="phdr">Devices</div>
+    <div class="pitem disk"><span class="ms">tablet_android</span><div style="flex:1"><div>Internal storage</div><div class="bodySmall var">48 GB free of 256 GB</div><div class="usage"><i style="width:81%"></i></div></div></div>
+    <div class="pitem disk" style="padding-right:4px"><span class="ms">usb</span><div style="flex:1"><div>SanDisk 64 GB</div><div class="bodySmall var">21 GB free of 64 GB</div><div class="usage"><i style="width:67%"></i></div></div><div class="ib"><span class="ms s20">eject</span></div></div>
+    <div class="phdr">Servers</div>
+    <div class="pitem" style="padding-right:4px"><span class="ms">dns</span><span style="flex:1">nas.local</span><div class="ib"><span class="ms s20">eject</span></div></div>
+    <div class="pitem"><span class="ms">add</span>Connect to server…</div>
+    <div class="phdr">Friends</div>
+    <div class="pitem"><span class="ms">group</span>Friends<span class="jpill">2</span></div>
+    <div class="pitem"><span class="avatar" style="background:#c46b8a">M</span>Mei's shared folders</div>
+  </div>
+  <div class="content">
+    <div class="tabstrip"><div class="tab active"><span class="ms">image</span>Trip 2026<span class="ms x">close</span></div><div class="tab"><span class="ms">download</span>Downloads</div><div class="tabplus"><span class="ms s20">add</span></div></div>
+    <div class="panes">
+      <div class="fp active">
+        <div class="topbar"><div class="ib on"><span class="ms">left_panel_close</span></div>${pb('tablet_android',['Pictures','Trip 2026'])}<div class="ib"><span class="ms">grid_view</span></div><div class="ib"><span class="ms">more_vert</span></div></div>
+        <div class="sortline"><span class="sortbtn">Name <span class="ms s18">arrow_upward</span></span><span class="bodySmall var">2 of 117 selected</span></div>
+        ${L.map(row).join('')}
+      </div>
+      <div class="split"><i></i></div>
+      <div class="fp">
+        <div class="topbar">${pb('usb',['SanDisk 64 GB'])}<div class="ib"><span class="ms">grid_view</span></div><div class="ib"><span class="ms">more_vert</span></div></div>
+        <div class="sortline"><span class="sortbtn">Name <span class="ms s18">arrow_upward</span></span><span class="bodySmall var">7 items</span></div>
+        ${R.map(row).join('')}
+        <div class="drag ph5" style="left:250px;top:150px"><span class="cnt">2</span></div>
+      </div>
+    </div>
+    <div class="capsule" style="bottom:88px;left:25%"><span class="ring"></span>Copying firmware-v4.9.tar.zst · 42 %</div>
+    <div class="cband" style="left:0;width:50%"><div class="pill"><span class="ms">search</span><span>Search in Trip 2026</span></div></div>
+  </div>
+</div>`;
+</script>
+</body></html>

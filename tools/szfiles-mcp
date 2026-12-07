@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Connects an AI program on this computer (Claude Code, Codex, any MCP client) to SZ Files on an Android phone or tablet.
+#
+#   tools/szfiles-mcp                        device on USB (USB debugging on, "Computer over USB" on in SZ Files)
+#   tools/szfiles-mcp --wifi 192.168.1.20 --code 123456      device on the same Wi-Fi ("Same Wi-Fi" on)
+#
+# Options: --name "Claude Code" (what the device shows), --read-only, -s <adb serial>, --port <local port>.
+# Prints the line to paste into Claude Code and the one for Codex. Needs curl (and adb for USB).
+set -euo pipefail
+
+name="Claude Code"; serial=""; port=47333; wifi=""; code=""; access="write"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --name) name="$2"; shift 2 ;;
+    -s|--serial) serial="$2"; shift 2 ;;
+    --port) port="$2"; shift 2 ;;
+    --wifi) wifi="$2"; shift 2 ;;
+    --code) code="$2"; shift 2 ;;
+    --read-only) access="read"; shift ;;
+    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+json_escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+if [ -z "$wifi" ]; then
+  adb="$(command -v adb || true)"
+  for d in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/Library/Android/sdk" "$HOME/Android/Sdk"; do
+    [ -z "$adb" ] && [ -n "$d" ] && [ -x "$d/platform-tools/adb" ] && adb="$d/platform-tools/adb"
+  done
+  [ -n "$adb" ] || { echo "adb not found: install Android platform-tools." >&2; exit 1; }
+  adbs=("$adb"); [ -n "$serial" ] && adbs+=(-s "$serial")
+  "${adbs[@]}" forward "tcp:$port" tcp:47333 >/dev/null
+  base="http://127.0.0.1:$port"
+  body="{\"name\":\"$(json_escape "$name")\",\"via\":\"usb\",\"access\":\"$access\"}"
+else
+  [ -n "$code" ] || { echo "Give the pairing code shown in SZ Files: --code 123456" >&2; exit 2; }
+  base="http://$wifi:47333"
+  body="{\"name\":\"$(json_escape "$name")\",\"via\":\"wifi\",\"code\":\"$code\",\"access\":\"$access\"}"
+fi
+
+echo "Look at your phone or tablet: tap Allow in SZ Files to let $name use your files." >&2
+out="$(curl -sS --max-time 150 -w '\n%{http_code}' -X POST -H 'content-type: application/json' -d "$body" "$base/pair")" || {
+  echo "Can't reach SZ Files on your phone or tablet. Is AI access on (Settings › AI access)?" >&2; exit 1; }
+status="${out##*$'\n'}"; json="${out%$'\n'*}"
+if [ "$status" != 200 ]; then
+  msg="$(printf '%s' "$json" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')"
+  echo "Not connected: ${msg:-SZ Files answered $status}" >&2; exit 1
+fi
+token="$(printf '%s' "$json" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
+url="$base/mcp"
+
+cat <<OUT
+Allowed. Add SZ Files to your AI program:
+
+Claude Code:
+  claude mcp add --transport http szfiles $url --header "Authorization: Bearer $token"
+
+Codex:
+  export SZFILES_TOKEN=$token
+  codex mcp add szfiles --url $url --bearer-token-env-var SZFILES_TOKEN
+OUT
+[ -z "$wifi" ] && echo "
+After unplugging the device, run this again or just: adb forward tcp:$port tcp:47333"
+exit 0

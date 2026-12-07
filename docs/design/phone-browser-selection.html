@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="sz.css"><title>Phone browser and selection</title></head>
+<body>
+<script>
+const ICON = {folder:'folder',image:'image',video:'movie',audio:'music_note',pdf:'picture_as_pdf',doc:'description',sheet:'table_chart',archive:'folder_zip',apk:'android',cad:'view_in_ar',code:'code'};
+function lead(f, sel) {
+  const ck = sel === undefined ? '' : `<span class="chk ${sel ? '' : 'off'}">${sel ? '<span class="ms">check</span>' : ''}</span>`;
+  if (f.ph) return `<div class="thumb ${f.ph}">${ck}</div>`;
+  return `<div class="badge" style="color:var(--t-${f.k})"><span class="ms ${f.k==='folder'?'fill':''}">${ICON[f.k]}</span>${ck}</div>`;
+}
+function rows(files, selMode) {
+  return files.map(f => `<div class="row ${f.sel ? 'sel' : ''}">${lead(f, selMode ? !!f.sel : undefined)}
+    <div class="txt"><div class="bodyLarge ell">${f.n}</div><div class="meta ell">${f.m}</div></div>
+    ${f.star ? '<span class="ms fill s14 var">star</span>' : ''}</div>`).join('');
+}
+const FILES = [
+  {k:'folder', n:'Screenshots', m:'48 items · Today'},
+  {k:'folder', n:'WeiXin', m:'1,204 items · Yesterday', star:1},
+  {k:'image', ph:'ph2', n:'IMG_20261207_094112.jpg', m:'3.1 MB · 9:41', sel:1},
+  {k:'image', ph:'ph5', n:'IMG_20261207_093820.jpg', m:'2.8 MB · 9:38', sel:1},
+  {k:'video', ph:'ph1', n:'VID_20261206_181502.mp4', m:'84.2 MB · Yesterday', sel:1},
+  {k:'pdf', n:'Shenzhen metro map.pdf', m:'1.2 MB · Thu'},
+  {k:'image', ph:'ph3', n:'park.jpg', m:'2.2 MB · Thu', star:1},
+  {k:'archive', n:'photos-backup-nov.zip', m:'1.4 GB · 30 Nov'},
+  {k:'image', ph:'ph6', n:'flowers.heic', m:'1.9 MB · 28 Nov'},
+  {k:'image', ph:'ph7', n:'desk.jpg', m:'2.4 MB · 21 Nov'},
+  {k:'doc', n:'captions.txt', m:'4 KB · 3 Oct 2025'},
+];
+const sbar = () => `<div class="statusbar"><span>9:41</span><span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>`;
+</script>
+
+<div class="frame"><div class="phone light" id="a"></div><div class="caption">Browsing (list), 2 tabs, a copy running</div></div>
+<div class="frame"><div class="phone light" id="b"></div><div class="caption">Selection mode: action bar replaces search</div></div>
+<div class="frame"><div class="phone dark" id="c"></div><div class="caption">Grid, dark, after Copy: Paste bar</div></div>
+
+<script>
+const path = `<div class="pathpill"><span class="ms s20 var">smartphone</span><span class="ms sep">chevron_right</span><span class="crumb">DCIM</span><span class="ms sep">chevron_right</span><span class="cur">Camera</span></div>`;
+const tabs = `<div class="tabstrip"><div class="tab active"><span class="ms">folder</span>Camera<span class="ms x">close</span></div><div class="tab"><span class="ms">download</span>Downloads</div><div class="tabplus"><span class="ms s20">add</span></div></div>`;
+document.getElementById('a').innerHTML = sbar() + `
+  <div class="topbar"><div class="ib on"><span class="ms">menu</span></div>${path}<div class="ib"><span class="ms">grid_view</span></div><div class="ib"><span class="ms">more_vert</span></div></div>
+  ${tabs}
+  <div class="sortline"><span class="sortbtn">Name <span class="ms s18">arrow_upward</span></span><span class="bodySmall var">214 items</span></div>
+  ${rows(FILES.map(f => ({...f, sel:0})), false)}
+  <div class="capsule" style="bottom:100px"><span class="ring"></span>Copying 3 items to Pictures · 42 %</div>
+  <div class="band"><div class="pill"><span class="ms">search</span><span>Search in Camera</span></div></div>
+  <div class="gesture"></div>`;
+
+document.getElementById('b').innerHTML = sbar() + `
+  <div class="topbar"><div class="ib on"><span class="ms">close</span></div><div class="titleLarge" style="flex:1;padding-left:4px;font-variant-numeric:tabular-nums">3 selected</div><div class="ib"><span class="ms">select_all</span></div><div class="ib"><span class="ms">more_vert</span></div></div>
+  ${tabs}
+  <div class="sortline"><span class="sortbtn">Name <span class="ms s18">arrow_upward</span></span><span class="bodySmall var">214 items</span></div>
+  ${rows(FILES, true)}
+  <div class="actionbar">
+    <div class="act"><span class="ms">content_copy</span><span class="labelMedium">Copy</span></div>
+    <div class="act"><span class="ms">drive_file_move</span><span class="labelMedium">Move</span></div>
+    <div class="act"><span class="ms">share</span><span class="labelMedium">Share</span></div>
+    <div class="act"><span class="ms">delete</span><span class="labelMedium">Delete</span></div>
+    <div class="act"><span class="ms">more_horiz</span><span class="labelMedium">More</span></div>
+  </div>
+  <div class="gesture"></div>`;
+
+const G = FILES.concat([{k:'image',ph:'ph4',n:'whiteboard.png'},{k:'cad',n:'enclosure-rev-c.step'},{k:'sheet',n:'expenses.xlsx'},{k:'image',ph:'ph8',n:'receipt.png'}]);
+document.getElementById('c').innerHTML = sbar() + `
+  <div class="topbar"><div class="ib on"><span class="ms">menu</span></div>${path}<div class="ib"><span class="ms">view_list</span></div><div class="ib"><span class="ms">more_vert</span></div></div>
+  <div class="sortline"><span class="sortbtn">Modified <span class="ms s18">arrow_downward</span></span><span class="bodySmall var">214 items</span></div>
+  <div class="vgrid">${G.slice(0,12).map(f => `<div class="gtile"><div class="pv ${f.ph ? f.ph : 'doc'}" style="color:var(--t-${f.k})">${f.ph ? (f.k==='video'?'<span class="dur">1:12</span>':'') : `<span class="ms ${f.k==='folder'?'fill':''}">${ICON[f.k]}</span>`}</div><div class="nm tileName">${f.n}</div></div>`).join('')}</div>
+  <div class="pastebar" style="bottom:100px"><span style="flex:1">3 items to copy</span><span class="btn text">Cancel</span><span class="btn filled">Paste here</span></div>
+  <div class="band"><div class="pill"><span class="ms">search</span><span>Search in Camera</span></div></div>
+  <div class="gesture"></div>`;
+</script>
+</body></html>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
+    <!-- Apps on this phone that call the AI access service: package visibility for their label and certificate. -->
+    <queries>
+        <intent>
+            <action android:name="com.intuition.szfiles.AI_ACCESS" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- Registers this module with the app (see core Feature.kt). -->
+        <meta-data android:name="com.intuition.szfiles.agents.AgentsFeature" android:value="szfiles.feature" />
+
+        <!-- Keeps AI access reachable while the app is in the background; runs only while a connection kind is on. -->
+        <service
+            android:name="com.intuition.szfiles.agents.AiAccessService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local MCP server so AI apps the person approved can reach their files" />
+        </service>
+
+        <!-- Apps on this phone: MCP JSON-RPC over a Messenger, guarded by the approved list (package + certificate). -->
+        <service
+            android:name="com.intuition.szfiles.agents.DeviceApiService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.intuition.szfiles.AI_ACCESS" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name="com.intuition.szfiles.agents.StopReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

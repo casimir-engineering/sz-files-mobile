@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Registers this module with the app (see core Feature.kt). -->
+        <meta-data android:name="com.intuition.szfiles.friends.FriendsFeature" android:value="szfiles.feature" />
+    </application>
+</manifest>

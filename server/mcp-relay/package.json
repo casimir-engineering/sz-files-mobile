@@ -1,0 +1,12 @@
+{
+  "name": "szfiles-mcp-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Makes the SZ Files phone MCP server reachable as a remote MCP connector",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "main": "src/main.js",
+  "scripts": { "start": "node src/main.js" },
+  "dependencies": { "ws": "8.18.3" }
+}
