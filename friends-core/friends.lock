@@ -1,7 +1,7 @@
 # Written by tools/update-friends.sh; do not edit. What friends-core/ and friends/src/main/assets/friends-panel/
 # were built from.
 url=https://github.com/casimir-engineering/shenzhen-apps
-commit=0bdf4e922a5a3027c6f5738bb7c37f1fa637a8c1
-helper_build_number=26120804
-so_arm64_v8a_sha256=11d22b7eea95ef614d1248aef8e93eb3af09e737ab700c91ac5a08f7a117bd3f
-panel_sha256=23db9a5ad8ba452d76c7ea845b27d569cb1c8cd66eeb1e6f644fafd9b769d8c2
+commit=bb7f0a5027e3ac616cc3bd840bd5398cb2919642
+helper_build_number=26120805
+so_arm64_v8a_sha256=1f43b6c696099ca186a855b51601dc023d9684efeb2fc98c2e3c1fcfac689b45
+panel_sha256=7fedae992fd6d91c92e0462710bb65810ab26e8dc55734106e6c83cab7e1f2ac
