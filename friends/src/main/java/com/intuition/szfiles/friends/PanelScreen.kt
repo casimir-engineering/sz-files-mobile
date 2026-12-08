@@ -14,6 +14,15 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -105,6 +114,17 @@ internal fun FriendsPageView(mode: String, arg: String = "") {
     val nav = LocalNavigator.current
     val page = PanelPage.get(activity, mode)
     val dark = LocalSz.current.dark
+    DisposableEffect(nav) {
+        FriendsHost.navigator = nav
+        onDispose { if (FriendsHost.navigator === nav) FriendsHost.navigator = null }
+    }
+    // Settings: which app on this phone holds Friends for every app (null: this one keeps it to itself).
+    var homeName by remember { mutableStateOf<String?>(null) }
+    if (mode == PanelPage.SETTINGS) LaunchedEffect(Unit) {
+        homeName = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { app.shenzhen.friends.embed.SZFriends.homeName() }.getOrNull()
+        }
+    }
     LaunchedEffect(page, dark) { page.theme(dark) }
     LaunchedEffect(page, arg) {
         when {
@@ -123,10 +143,19 @@ internal fun FriendsPageView(mode: String, arg: String = "") {
             }
         }
     }
-    Box(Modifier.fillMaxSize().background(if (dark) ComposeColor(0xFF192226) else ComposeColor(0xFFF7F9F9))) {
+    Column(Modifier.fillMaxSize().background(if (dark) ComposeColor(0xFF192226) else ComposeColor(0xFFF7F9F9))
+        .systemBarsPadding().imePadding()) {
+        homeName?.let { name ->
+            Text(
+                "Friends for all your apps is in $name.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
         AndroidView(
             factory = { (page.web.parent as? ViewGroup)?.removeView(page.web); page.web },
-            modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding(),
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }

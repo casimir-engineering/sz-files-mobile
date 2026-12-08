@@ -138,8 +138,7 @@ class PanelBridge(private val web: WebView, val label: String) {
         val folder = when (kind) { "thumbnail" -> "thumbnails"; "picture" -> "pictures"; else -> return null }
         val f = File(path)
         if (!f.isAbsolute || f.parentFile?.name != folder || !f.canonicalPath.startsWith(FriendsHost.home.canonicalPath)) return null
-        if (!f.isFile || f.length() > 256 * 1024) return null
-        val bytes = f.readBytes()
+        val bytes = SZFriends.read(f.path, 256 * 1024) ?: return null
         val size = Images.size(bytes) ?: return null
         if (kind == "thumbnail" && (size.type != "image/png" || size.width != width || size.height != height)) return null
         val largest = if (kind == "thumbnail") 192 else 1024
@@ -148,17 +147,10 @@ class PanelBridge(private val web: WebView, val label: String) {
             .put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))
     }
 
-    /** Open on a received file: the app that opens it on this phone. */
+    /** Open on a received file, any format: the app that opens it on this phone (Friends' own openFile). */
     private suspend fun openFile(path: String): Boolean {
         if (!FriendsHost.wasOffered(path)) return false
-        val uri = uriFor(path) ?: return false
-        val ext = path.substringAfterLast('.', "").lowercase()
-        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        return withContext(Dispatchers.Main) {
-            try { context.startActivity(intent); true } catch (_: ActivityNotFoundException) { false }
-        }
+        return command("openFile", JSONObject().put("path", path)) != null
     }
 
     /** Share… on a received file (a phone's `files.share`): the system's share sheet, through the Kotlin half. */
@@ -167,13 +159,6 @@ class PanelBridge(private val web: WebView, val label: String) {
         return command("share", JSONObject().put("path", path)) != null
     }
 
-    private fun uriFor(path: String): Uri? = when {
-        path.startsWith("content://") -> Uri.parse(path)
-        File(path).isFile -> runCatching {
-            FileProvider.getUriForFile(context, context.packageName + ".files", File(path))
-        }.getOrNull()
-        else -> null
-    }
 }
 
 /** The animal set the core unpacks beside its files (FriendsAnimals/: manifest.json and svg/), as files.rs reads it. */
@@ -182,7 +167,7 @@ internal object Animals {
     @Volatile private var manifest: JSONObject? = null
 
     private fun manifest(): JSONObject? = manifest ?: runCatching {
-        JSONObject(File(dir, "manifest.json").readText())
+        JSONObject(String(SZFriends.read(File(dir, "manifest.json").path, 1 shl 20)!!))
     }.getOrNull()?.also { manifest = it }
 
     fun animal(set: Any?, index: Any?): JSONObject? {
@@ -195,9 +180,8 @@ internal object Animals {
             val svg = e.optString("svg")
             val name = svg.removePrefix("svg/").removeSuffix(".svg")
             if (!svg.startsWith("svg/") || name.isEmpty() || !name.all { it.isLetterOrDigit() || it in "._-" }) return null
-            val file = File(dir, svg)
-            if (!file.isFile || file.length() > 64 * 1024) return null
-            return JSONObject().put("svg", file.readText()).put("color", e.optString("color")).put("name", e.optString("name"))
+            val text = SZFriends.read(File(dir, svg).path, 64 * 1024)?.let { String(it) } ?: return null
+            return JSONObject().put("svg", text).put("color", e.optString("color")).put("name", e.optString("name"))
         }
         return null
     }

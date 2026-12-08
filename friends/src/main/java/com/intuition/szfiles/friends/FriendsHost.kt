@@ -39,12 +39,8 @@ object FriendsHost : SZFriends.Listener {
         "transfers.progress", "notifications.focus", "background.reachable", "files.share",
     )
 
-    /** Received files in these offer Open, which opens them in the app that opens them on this phone. */
-    private val OPEN_FORMATS = listOf(
-        "pdf", "jpg", "jpeg", "png", "gif", "webp", "heic", "mp4", "mov", "mkv", "webm", "mp3", "m4a", "wav", "flac",
-        "ogg", "txt", "md", "csv", "json", "html", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "zip",
-        "7z", "rar", "apk", "epub", "step", "stp", "stl", "3mf", "dxf", "svg",
-    )
+    /** Every received file offers Open: the app that opens it on this phone (Friends' openFile says when none does). */
+    private val OPEN_FORMATS = listOf("*")
 
     private val main = Handler(Looper.getMainLooper())
     private val lock = Any()
@@ -93,6 +89,8 @@ object FriendsHost : SZFriends.Listener {
                 if (activity !is ComponentActivity || !isLauncher(activity)) return
                 runCatching { SZFriends.attach(activity) }.onFailure { Log.e(TAG, "attach", it) }
                 attached = true
+                // Show in folder on a received file: its folder here, in SZ Files.
+                com.shenzhen.friends.FriendsPlugin.locate = ::locate
                 takeIntent(activity.intent)
                 activity.addOnNewIntentListener { takeIntent(it) }
             }
@@ -103,6 +101,16 @@ object FriendsHost : SZFriends.Listener {
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {}
         })
+    }
+
+    /** The app's navigator while a Friends page is on screen (FriendsPageView). */
+    @Volatile var navigator: com.intuition.szfiles.core.feature.Navigator? = null
+
+    private fun locate(path: String): Boolean {
+        val nav = navigator ?: return false
+        val folder = File(path).parentFile ?: return false
+        main.post { nav.open(com.intuition.szfiles.core.vfs.VPath.file(folder)) }
+        return true
     }
 
     private fun isLauncher(activity: Activity): Boolean {
@@ -142,6 +150,8 @@ object FriendsHost : SZFriends.Listener {
     // --- The connection ----------------------------------------------------------------------------------------
 
     override fun onConnected() {
+        // Where Friends keeps its pictures and animals: the home app's folder when Friends lives in another app.
+        runCatching { friendsDir = SZFriends.homeDir() }
         synchronized(lock) {
             connectionLost()
             linkState = "handshaking"
@@ -238,10 +248,13 @@ object FriendsHost : SZFriends.Listener {
     suspend fun request(owner: String, kind: String, fields: JSONObject = JSONObject()): Routed {
         val done = CompletableDeferred<Routed>()
         val id: String
+        // Files go to Friends as paths it can read: when Friends lives in another app, they are handed to it first.
+        val sending = if (kind == "send_files") prepared(fields) ?: return Routed(error(null, "file_unreadable", false), null)
+        else fields
         synchronized(lock) {
             if (linkState != "ready") return Routed(error(null, "not_ready", true), null)
             id = (nextId++).toString()
-            val frame = JSONObject(fields.toString()).put("type", kind).put("id", id)
+            val frame = JSONObject(sending.toString()).put("type", kind).put("id", id)
             pending[id] = Pending(owner, kind, fields, done)
             if (!SZFriends.send(frame.toString())) {
                 pending.remove(id)
@@ -249,6 +262,17 @@ object FriendsHost : SZFriends.Listener {
             }
         }
         return done.await()
+    }
+
+    /** `fields` with each file's path one Friends can read (SZFriends.prepareFiles); null when one cannot be handed over. */
+    private suspend fun prepared(fields: JSONObject): JSONObject? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val copy = JSONObject(fields.toString())
+        val files = copy.optJSONArray("files") ?: return@withContext copy
+        val paths = (0 until files.length()).map { files.optJSONObject(it)?.optString("path").orEmpty() }
+        val ready = runCatching { SZFriends.prepareFiles(paths) }.onFailure { Log.w(TAG, "files not handed to Friends", it) }
+            .getOrNull() ?: return@withContext null
+        ready.forEachIndexed { i, path -> files.optJSONObject(i)?.put("path", path) }
+        copy
     }
 
     /** An intent from this app's Kotlin: its `result`, or [FriendsException] with the error's code. */
@@ -420,13 +444,18 @@ object FriendsHost : SZFriends.Listener {
 
     // --- Places ------------------------------------------------------------------------------------------------
 
-    /** Friends' private folder (noBackupFilesDir): the store, thumbnails, pictures, staged files. */
-    val home: File get() = AppGraph.context.noBackupFilesDir
+    @Volatile private var friendsDir: String? = null
 
-    /** Where files picked or staged for sending go, each in a new private folder (as the plugin stages them). */
+    /**
+     * Friends' folder (the store, thumbnails, pictures, the animal set): this app's noBackupFilesDir, or the home
+     * app's when Friends lives in another app on this phone (read through SZFriends.read then).
+     */
+    val home: File get() = File(friendsDir ?: AppGraph.context.noBackupFilesDir.absolutePath)
+
+    /** Where files picked or staged for sending go, each in a new private folder of this app (as the plugin stages them). */
     fun newOutgoingFolder(): File {
         val bytes = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
-        val dir = File(home, "Friends/Outgoing/" + bytes.joinToString("") { "%02x".format(it) })
+        val dir = File(AppGraph.context.noBackupFilesDir, "Friends/Outgoing/" + bytes.joinToString("") { "%02x".format(it) })
         dir.mkdirs()
         return dir
     }
