@@ -16,7 +16,6 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Downloading
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
@@ -123,7 +122,6 @@ object LocalFeature : Feature {
         val places = listOf(
             PlaceItem("recent", "Recent", Icons.Rounded.Schedule, VPath(Schemes.RECENT)),
             PlaceItem("starred", "Starred", Icons.Rounded.Star, VPath(Schemes.STARRED)),
-            PlaceItem("home", "Home", Icons.Rounded.Home, home),
             PlaceItem("documents", "Documents", Icons.Rounded.Description, home.resolve(Environment.DIRECTORY_DOCUMENTS)),
             PlaceItem("download", "Download", Icons.Rounded.Download, home.resolve(Environment.DIRECTORY_DOWNLOADS)),
             PlaceItem("unified_download", "Unified Download", Icons.Rounded.Downloading, VPath(Schemes.UNIFIED)),

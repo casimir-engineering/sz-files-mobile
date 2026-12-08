@@ -346,6 +346,12 @@ fun LeftPane(app: AppState, phone: Boolean) {
             if (phone) Box(Modifier.fillMaxWidth().height(56.dp).padding(start = 28.dp), Alignment.CenterStart) {
                 Text("SZ Files", style = MaterialTheme.typography.titleMedium)
             }
+            // The start view (Unified Download, Recent, Most used, Favorites), always first.
+            PlaceRow(
+                app,
+                PlaceItem("start", "Home", Icons.Rounded.Home, onClick = { it.home() }),
+                selected = app.pane.loc is Loc.Home && app.pages.isEmpty() && !app.searching,
+            )
             for (section in sections) {
                 val items by section.items.collectAsState(initial = emptyList())
                 if (items.isEmpty()) continue

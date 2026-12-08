@@ -327,7 +327,7 @@ private fun HitRow(app: AppState, pane: PaneState, hit: SearchHit, text: String)
 /** "Pictures/WeiXin" rather than the full path, relative to home when inside it. */
 private fun placeLabelLong(p: com.intuition.szfiles.core.vfs.VPath): String {
     val home = AppGraph.vfs.home
-    if (home.contains(p)) return if (p == home) "Home" else p.path.removePrefix(home.path).trim('/')
+    if (home.contains(p)) return if (p == home) "Internal storage" else p.path.removePrefix(home.path).trim('/')
     return readablePath(p)
 }
 

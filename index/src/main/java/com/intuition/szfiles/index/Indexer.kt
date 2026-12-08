@@ -270,6 +270,8 @@ internal object Indexer {
                     // MediaStore adds a row as a file is created and fills in its size only once it scans it:
                     // read a 0 from the file itself, or a copy still being written stays "0 B".
                     if (!isDir && size == 0L) File(path).let { f -> if (f.isFile) { size = f.length(); mtime = f.lastModified() } }
+                    // A row MediaStore has not scanned yet has no date: the file's own, or it never counts as recent.
+                    if (!isDir && mtime == 0L) File(path).let { f -> if (f.isFile) mtime = f.lastModified() }
                     val r = rowFor(path, isDir, size, mtime, c.getString(5), c.getLong(0),
                         if (c.isNull(6)) 0 else c.getLong(6)) ?: continue
                     if (store(r, gen)) changedAny = true
@@ -480,12 +482,21 @@ internal object Indexer {
         }, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
+    /** Tells views the index changed: at most every [CHANGE_GAP_MS], and a change inside that gap is told at its end. */
+    @Synchronized
     fun changed(force: Boolean = false) {
         val now = SystemClock.elapsedRealtime()
-        if (!force && now - lastChangeEmit < 400) return
-        lastChangeEmit = now
-        _changes.tryEmit(Unit)
+        val wait = CHANGE_GAP_MS - (now - lastChangeEmit)
+        if (force || wait <= 0) {
+            lastChangeEmit = now
+            _changes.tryEmit(Unit)
+        } else if (trailingChange?.isActive != true) {
+            trailingChange = scope.launch { delay(wait); changed(force = true) }
+        }
     }
+
+    private var trailingChange: kotlinx.coroutines.Job? = null
+    private const val CHANGE_GAP_MS = 200L
 
     fun updateStatus(phase: Phase) {
         if (!::db.isInitialized) { status.value = status.value.copy(phase = phase); return }

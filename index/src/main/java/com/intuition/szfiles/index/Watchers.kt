@@ -39,10 +39,12 @@ internal object Watchers {
         handler.post { watchFolders() }
     }
 
+    /** At most [SYNC_DELAY_MS] after the first change of a burst: the rest of the burst joins that sync. */
     private fun scheduleSync() {
-        handler.removeCallbacks(syncRunnable)
-        handler.postDelayed(syncRunnable, 1500)
+        if (!handler.hasCallbacks(syncRunnable)) handler.postDelayed(syncRunnable, SYNC_DELAY_MS)
     }
+
+    private const val SYNC_DELAY_MS = 250L
 
     /** (Re)watches the usual landing folders plus the most used ones. Safe to call again. */
     fun watchFolders() {
