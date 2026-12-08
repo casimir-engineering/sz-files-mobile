@@ -16,14 +16,14 @@ import com.intuition.szfiles.core.feature.LocalNavigator
 import com.intuition.szfiles.core.ui.LocalSz
 
 /**
- * Friends in SZ Files' look (DESIGN.md): the app's greys, type and corners, Friends' jade as the theme's tertiary
- * colour, screens on the app's background and sheets on its dialog colour. Follows Settings › Appearance (light, dark,
+ * Friends in SZ Files' look: the app's greys, type, corners and accent (its primary colour), screens on the app's
+ * background and sheets on its dialog colour. Follows Settings › Appearance (light, dark,
  * e-ink), as the app's Material theme does.
  */
 @Composable
 internal fun szFriendsTheme(): FriendsTheme {
     val cs = MaterialTheme.colorScheme
-    val base = FriendsTheme.fromMaterial(accent = cs.tertiary, onAccent = cs.onTertiary)
+    val base = FriendsTheme.fromMaterial()
     return base.copy(colors = base.colors.copy(surface = cs.background, sheet = LocalSz.current.dialog))
 }
 
