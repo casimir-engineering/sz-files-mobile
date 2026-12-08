@@ -58,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -168,7 +169,7 @@ internal fun RecentRow() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(items, key = { it.first.path.toString() }) { (e, time, opened) ->
-            Column(Modifier.width(m.cardW).clickable { open(nav, e) }) {
+            Column(Modifier.width(m.cardW).fadedIfNotChoosable(e).clickable { open(nav, e) }) {
                 Preview(e, Modifier.size(m.cardW, m.cardH), badgeSize = 48.dp, showSource = true)
                 Spacer(Modifier.height(6.dp))
                 Text(e.name, style = SzType.tileName, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
@@ -273,9 +274,16 @@ private fun open(nav: com.intuition.szfiles.core.feature.Navigator, e: FileEntry
 
 // ---- tiles ------------------------------------------------------------------------------------------------------
 
+/** While another app is choosing files: files it can't take are drawn faded. */
+@Composable
+private fun Modifier.fadedIfNotChoosable(e: FileEntry): Modifier {
+    val ok = com.intuition.szfiles.core.feature.LocalChoosable.current ?: return this
+    return if (e.isDir || ok(e)) this else this.then(Modifier.alpha(0.38f))
+}
+
 @Composable
 private fun FileTile(e: FileEntry, size: Dp, meta: String?, starred: Boolean = false, onClick: () -> Unit) {
-    Column(Modifier.width(size).clickable(onClick = onClick)) {
+    Column(Modifier.width(size).fadedIfNotChoosable(e).clickable(onClick = onClick)) {
         Box {
             Preview(e, Modifier.size(size), badgeSize = 40.dp, showSource = true)
             if (starred) Box(

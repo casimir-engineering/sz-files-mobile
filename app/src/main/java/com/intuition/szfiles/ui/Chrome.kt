@@ -129,6 +129,7 @@ fun PaneTopBar(app: AppState, pane: PaneState, first: Boolean, wide: Boolean, sh
                 Text("${pane.selection.size} selected", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                     modifier = Modifier.weight(1f).padding(start = 4.dp))
                 IconButton(onClick = { pane.selectAll() }) { Icon(Icons.Outlined.SelectAll, "Select all") }
+                if (app.pick != null) return@Row
                 var more by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Rounded.MoreVert, "More options") }
@@ -152,7 +153,7 @@ fun PaneTopBar(app: AppState, pane: PaneState, first: Boolean, wide: Boolean, sh
                 Loc.Home -> Text("SZ Files", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 8.dp))
                 is Loc.Folder -> PathBar(app, pane, l.path, Modifier.weight(1f))
             }
-            if (first) for (b in remember { AppGraph.features.toolbarButtons() }) {
+            if (first && app.pick == null) for (b in remember { AppGraph.features.toolbarButtons() }) {
                 val n = b.badge?.collectAsState(0)?.value ?: 0
                 IconButton(onClick = { b.onClick(app) }) {
                     BadgedBox(badge = { if (n > 0) Badge(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary) { Text(if (n > 99) "99+" else "$n") } }) { Icon(IconStyle.line(b.icon), b.label) }
@@ -181,6 +182,19 @@ fun PaneMenu(app: AppState, pane: PaneState, expanded: Boolean, onDismiss: () ->
     val ctx = LocalContext.current
     SzMenu(expanded, onDismiss) {
         @Composable fun item(label: String, action: () -> Unit) = DropdownMenuItem(text = { Text(label) }, onClick = { onDismiss(); action() })
+        // Choosing files: how the folder looks, nothing that changes files or opens other screens.
+        if (app.pick != null) {
+            if (folder != null) {
+                if (app.pick.multiple) item("Select all") { pane.selectAll() }
+                DropdownMenuItem(text = { Text("Sort by…") }, onClick = { onDismiss(); sort = true })
+            }
+            DropdownMenuItem(
+                text = { Text("Show hidden files") },
+                trailingIcon = { if (app.showHidden) Icon(Icons.Rounded.Check, null) },
+                onClick = { app.set(CoreSettings.showHidden, !app.showHidden); onDismiss() },
+            )
+            return@SzMenu
+        }
         if (folder != null && writable) {
             item("New folder") { app.dialog = DialogState.NewItem(folder, true) }
             item("New file") { app.dialog = DialogState.NewItem(folder, false) }

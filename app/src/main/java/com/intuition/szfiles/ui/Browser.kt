@@ -1,6 +1,7 @@
 package com.intuition.szfiles.ui
 
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.heightIn
 
 import com.intuition.szfiles.core.ui.*
@@ -345,6 +346,7 @@ private fun FileList(app: AppState, pane: PaneState, path: VPath, shown: List<Fi
         onActivate()
         when {
             e == null -> if (!mods.isCtrlPressed && !mods.isShiftPressed) pane.selection.clear()
+            app.pick != null -> app.openFile(e)
             mods.isShiftPressed -> pane.selectRange(e, additive = mods.isCtrlPressed)
             mods.isCtrlPressed || mods.isMetaPressed -> pane.toggle(e)
             pane.selecting -> { pane.toggle(e) }
@@ -361,7 +363,7 @@ private fun FileList(app: AppState, pane: PaneState, path: VPath, shown: List<Fi
             val firstEvent = currentEvent
             val mouse = down.type == PointerType.Mouse
             val target = hitTest(pane, grid, down.position)
-            if (mouse && firstEvent.buttons.isSecondaryPressed) {
+            if (mouse && firstEvent.buttons.isSecondaryPressed && app.pick == null) {
                 onActivate()
                 if (target != null && target.path !in pane.selection) { pane.selection.clear(); pane.select(target); pane.anchor = target.path }
                 menuFor = target to down.position
@@ -377,7 +379,7 @@ private fun FileList(app: AppState, pane: PaneState, path: VPath, shown: List<Fi
                         if (!dragging) tap(target, ev.keyboardModifiers)
                         break
                     }
-                    if (!dragging && (c.position - down.position).getDistance() > slop) {
+                    if (!dragging && app.pick == null && (c.position - down.position).getDistance() > slop) {
                         dragging = true
                         if (target != null) {
                             onActivate()
@@ -426,6 +428,8 @@ private fun FileList(app: AppState, pane: PaneState, path: VPath, shown: List<Fi
                 }
                 "long" -> {
                     if (target == null) return@awaitEachGesture
+                    // Choosing files: a long press is just a tap (no drag-out, no range).
+                    if (app.pick != null) { tap(target, currentEvent.keyboardModifiers); return@awaitEachGesture }
                     onActivate()
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (target.path in pane.selection) {
@@ -477,7 +481,7 @@ private fun FileList(app: AppState, pane: PaneState, path: VPath, shown: List<Fi
             ) {
                 item(key = "sortline", span = { GridItemSpan(maxLineSpan) }) { SortLine(app, shown.size, inGrid = true) }
                 items(shown, key = { it.path.toString() }) { e ->
-                    FileTile(app, e, e.path in pane.selection, pane.selecting, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null))
+                    FileTile(app, e, e.path in pane.selection, showsCheck(app, pane, e), Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null))
                 }
             }
         } else {
@@ -489,7 +493,7 @@ private fun FileList(app: AppState, pane: PaneState, path: VPath, shown: List<Fi
             ) {
                 item(key = "sortline") { SortLine(app, shown.size) }
                 items(shown, key = { it.path.toString() }) { e ->
-                    FileRow(app, e, e.path in pane.selection, pane.selecting, rowH)
+                    FileRow(app, e, e.path in pane.selection, showsCheck(app, pane, e), rowH)
                 }
             }
         }
@@ -499,6 +503,18 @@ private fun FileList(app: AppState, pane: PaneState, path: VPath, shown: List<Fi
             }
         }
     }
+}
+
+/** The tick circle: on every row while selecting; when choosing several files, on each file that can be chosen. */
+private fun showsCheck(app: AppState, pane: PaneState, e: FileEntry): Boolean {
+    val pick = app.pick ?: return pane.selecting
+    return pick.multiple && pick.accepts(e)
+}
+
+/** Choosing files: the ones the other app can't take are faded. */
+private fun Modifier.fadedFor(app: AppState, e: FileEntry): Modifier {
+    val pick = app.pick ?: return this
+    return if (e.isDir || pick.accepts(e)) this else this.then(Modifier.alpha(0.38f))
 }
 
 private fun hitTest(pane: PaneState, grid: Boolean, p: Offset): FileEntry? {
@@ -609,6 +625,7 @@ private fun FileRow(app: AppState, e: FileEntry, selected: Boolean, selecting: B
     val meta = if (selected) cs.onPrimaryContainer.copy(alpha = if (eink) 1f else 0.8f) else cs.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().heightIn(min = height.dp)
+            .fadedFor(app, e)
             .background(if (selected) cs.primaryContainer else Color.Transparent)
             .then(if (eink) Modifier.drawBehind { drawLine(Color.Black, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1.dp.toPx()) } else Modifier)
             .then(if (e.isDir) Modifier.dropTarget(app, e.path) else Modifier)
@@ -635,7 +652,7 @@ private fun FileRow(app: AppState, e: FileEntry, selected: Boolean, selecting: B
 @Composable
 private fun FileTile(app: AppState, e: FileEntry, selected: Boolean, selecting: Boolean, modifier: Modifier) {
     Column(
-        modifier.fillMaxWidth().then(if (e.isDir) Modifier.dropTarget(app, e.path) else Modifier).padding(bottom = 4.dp),
+        modifier.fillMaxWidth().fadedFor(app, e).then(if (e.isDir) Modifier.dropTarget(app, e.path) else Modifier).padding(bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {

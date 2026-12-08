@@ -113,24 +113,40 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.SideEffect
 
+/** The app's window. With [pick], another app is choosing files: the same browser, but a tap chooses (see Pick.kt). */
 @Composable
-fun Shell() {
+fun Shell(pick: PickRequest? = null) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    val app = remember { AppState(context, scope, snackbar) }
+    val app = remember { AppState(context, scope, snackbar, pick) }
 
     BackHandler { if (!app.handleBack()) (context as? Activity)?.finish() }
-    androidx.compose.runtime.DisposableEffect(app) {
+    // Shortcuts belong to the main window; the picker must not take them over (or clear them when it closes).
+    if (pick == null) androidx.compose.runtime.DisposableEffect(app) {
         KeyRouter.handler = { shortcut(app, androidx.compose.ui.input.key.KeyEvent(it)) }
         onDispose { KeyRouter.handler = null }
     }
+    // "Locate" from another app (ShowFile).
+    if (pick == null) LaunchedEffect(app) {
+        ShowFile.pending.collect { path -> if (path != null) { ShowFile.pending.value = null; app.locate(path) } }
+    }
+    // Only files the other app takes can be ticked, and only when it takes several.
+    if (pick != null) LaunchedEffect(app) {
+        snapshotFlow { app.pane.selection.values.toList() }.collect { sel ->
+            sel.filter { !pick.multiple || !pick.accepts(it) }.forEach { app.pane.selection.remove(it.path) }
+        }
+    }
 
-    CompositionLocalProvider(LocalNavigator provides app) {
+    CompositionLocalProvider(LocalNavigator provides app, com.intuition.szfiles.core.feature.LocalChoosable provides pick?.let { p -> { e -> p.accepts(e) } }) {
         BoxWithConstraints(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
         ) {
             val wide = maxWidth >= 600.dp
+            Column(Modifier.fillMaxSize().then(
+                if (pick != null) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier,
+            )) {
+            if (pick != null) PickHeader(pick)
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     val paneWidth = if (this@BoxWithConstraints.maxWidth >= 840.dp) 280.dp else 256.dp
@@ -158,12 +174,13 @@ fun Shell() {
                     },
                 ) { Main(app, wide = false) }
             }
+            }
             app.pages.lastOrNull()?.let { PageHost(app, it) }
             Dialogs(app)
             app.preview?.let { p ->
                 QuickPreview(p.entries, p.start, onDismiss = { app.preview = null }, onOpenWith = { app.launchFile(it, chooser = true) })
             }
-            for (o in remember { AppGraph.features.overlays() }) o.content()
+            if (pick == null) for (o in remember { AppGraph.features.overlays() }) o.content()
         }
     }
 }
@@ -171,7 +188,7 @@ fun Shell() {
 @Composable
 private fun Main(app: AppState, wide: Boolean) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-        if (app.tabs.size >= 2) TabStrip(app, wide)
+        if (app.tabs.size >= 2 && app.pick == null) TabStrip(app, wide)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val tab = app.tab
             key(tab) {
@@ -182,10 +199,12 @@ private fun Main(app: AppState, wide: Boolean) {
         val pane = app.pane
         Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))) {
             SnackbarHost(app.snackbar) { Snackbar(it, Modifier.padding(horizontal = 16.dp), shape = RoundedCornerShape(12.dp)) }
-            ProgressCapsule(app)
-            if (!pane.selecting && !app.searching) PasteBar(app, pane.folder)
-            if (!pane.selecting && !app.searching) IncomingBar(app, pane.folder)
-            if (pane.selecting) ActionBar(app, pane, sideBySide = app.tab.panes.size > 1 && LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp })
+            val pick = app.pick
+            if (pick == null) ProgressCapsule(app)
+            if (pick == null && !pane.selecting && !app.searching) PasteBar(app, pane.folder)
+            if (pick == null && !pane.selecting && !app.searching) IncomingBar(app, pane.folder)
+            if (pick != null && pane.selecting) PickBar(app, pick, wide)
+            else if (pane.selecting) ActionBar(app, pane, sideBySide = app.tab.panes.size > 1 && LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp })
             else Box(Modifier.fillMaxWidth(), Alignment.Center) { Box(Modifier.widthIn(max = if (wide) 640.dp else 10_000.dp)) { SearchBand(app) } }
         }
     }
@@ -347,7 +366,10 @@ fun LeftPane(app: AppState, phone: Boolean) {
                 Text("SZ Files", style = MaterialTheme.typography.titleMedium)
             }
             for (section in sections) {
-                val items by section.items.collectAsState(initial = emptyList())
+                val all by section.items.collectAsState(initial = emptyList())
+                // Choosing files: only places on this device, without eject or bookmark editing.
+                val items = if (app.pick == null) all
+                else all.filter { it.target?.let(::pickable) == true }.map { it.copy(onEject = null, onRemove = null) }
                 if (items.isEmpty()) continue
                 section.title?.let {
                     Box(Modifier.fillMaxWidth().padding(top = 16.dp).height(36.dp).padding(start = 28.dp), Alignment.CenterStart) {
@@ -358,10 +380,12 @@ fun LeftPane(app: AppState, phone: Boolean) {
             }
             Spacer(Modifier.height(12.dp))
         }
-        HorizontalDivider(color = cs.outlineVariant)
-        Spacer(Modifier.height(4.dp))
-        PlaceRow(app, PlaceItem("settings", "Settings", Icons.Rounded.Settings, onClick = { it.openSettings() }), selected = app.pages.lastOrNull() is Page.Settings)
-        Spacer(Modifier.height(8.dp))
+        if (app.pick == null) {
+            HorizontalDivider(color = cs.outlineVariant)
+            Spacer(Modifier.height(4.dp))
+            PlaceRow(app, PlaceItem("settings", "Settings", Icons.Rounded.Settings, onClick = { it.openSettings() }), selected = app.pages.lastOrNull() is Page.Settings)
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }
 

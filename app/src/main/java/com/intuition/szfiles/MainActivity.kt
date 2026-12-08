@@ -29,8 +29,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         hasAccess = allFilesAccess()
-        com.intuition.szfiles.ui.Incoming.take(this, intent)
-        addOnNewIntentListener { com.intuition.szfiles.ui.Incoming.take(this, it) }
+        com.intuition.szfiles.ui.Incoming.take(this, intent) || com.intuition.szfiles.ui.ShowFile.take(intent)
+        addOnNewIntentListener { com.intuition.szfiles.ui.Incoming.take(this, it) || com.intuition.szfiles.ui.ShowFile.take(it) }
         setContent {
             SzTheme {
                 if (hasAccess) Shell() else PermissionScreen(onContinue = ::askForAccess)
@@ -52,8 +52,7 @@ class MainActivity : ComponentActivity() {
         if (servicesStarted) return
         servicesStarted = true
         if (hasAccess) askMediaLocation()
-        for (s in AppGraph.features.services()) runCatching { s.start(AppGraph) }
-        AppGraph.scope.launch { com.intuition.szfiles.ui.Collation.warm() }
+        AppServices.startOnce()
     }
 
     private fun allFilesAccess(): Boolean =

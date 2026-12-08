@@ -101,6 +101,12 @@ val LocalNavigator = androidx.compose.runtime.staticCompositionLocalOf<Navigator
 }
 
 /**
+ * While another app is choosing files through SZ Files: which files it can take. Rows that draw files fade the
+ * others (alpha 0.38). Null in normal use.
+ */
+val LocalChoosable = androidx.compose.runtime.staticCompositionLocalOf<((FileEntry) -> Boolean)?> { null }
+
+/**
  * A row on the home screen. Well-known ids in [HomeSlots] fill the four standard slots; others appear after them
  * by [order]. [content] draws the row itself (the shell draws [title] and the "See all" header above it).
  */
