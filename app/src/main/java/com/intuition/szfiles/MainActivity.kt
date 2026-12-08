@@ -29,8 +29,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         hasAccess = allFilesAccess()
-        com.intuition.szfiles.ui.Incoming.take(this, intent)
-        addOnNewIntentListener { com.intuition.szfiles.ui.Incoming.take(this, it) }
+        com.intuition.szfiles.ui.Incoming.take(this, intent) || com.intuition.szfiles.ui.ShowFile.take(intent)
+        addOnNewIntentListener { com.intuition.szfiles.ui.Incoming.take(this, it) || com.intuition.szfiles.ui.ShowFile.take(it) }
         setContent {
             SzTheme {
                 if (hasAccess) Shell() else PermissionScreen(onContinue = ::askForAccess)

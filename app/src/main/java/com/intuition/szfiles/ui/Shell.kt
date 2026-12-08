@@ -127,6 +127,10 @@ fun Shell(pick: PickRequest? = null) {
         KeyRouter.handler = { shortcut(app, androidx.compose.ui.input.key.KeyEvent(it)) }
         onDispose { KeyRouter.handler = null }
     }
+    // "Locate" from another app (ShowFile).
+    if (pick == null) LaunchedEffect(app) {
+        ShowFile.pending.collect { path -> if (path != null) { ShowFile.pending.value = null; app.locate(path) } }
+    }
     // Only files the other app takes can be ticked, and only when it takes several.
     if (pick != null) LaunchedEffect(app) {
         snapshotFlow { app.pane.selection.values.toList() }.collect { sel ->

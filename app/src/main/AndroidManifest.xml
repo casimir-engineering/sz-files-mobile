@@ -41,6 +41,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Locate" from other apps: com.intuition.szfiles.extra.PATH = absolute path (see ui/ShowFile.kt). -->
+            <intent-filter>
+                <action android:name="com.intuition.szfiles.action.SHOW_FILE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- Other apps choose files here (open/attach a file). Its own browser state, in the caller's task. -->
