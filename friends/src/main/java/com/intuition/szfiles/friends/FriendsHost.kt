@@ -39,6 +39,17 @@ object FriendsHost : SZFriends.Listener {
         "transfers.progress", "notifications.focus", "background.reachable", "files.share",
     )
 
+    /**
+     * This connection's capabilities: Locate on received files (`files.locate`, SZ Files shows them itself), and in a
+     * guest (another app holds Friends here) `friends.guest` without Stay reachable, which is that app's.
+     */
+    private fun capabilities(): List<String> {
+        val guest = runCatching { SZFriends.role() == "guest" }.getOrDefault(false)
+        val locate = runCatching { com.shenzhen.friends.FriendsPlugin.showsFiles(AppGraph.context) }.getOrDefault(false)
+        return CAPABILITIES.filter { !(guest && it == "background.reachable") } +
+            listOfNotNull("files.locate".takeIf { locate }, "friends.guest".takeIf { guest })
+    }
+
     /** Every received file offers Open: the app that opens it on this phone (Friends' openFile says when none does). */
     private val OPEN_FORMATS = listOf("*")
 
@@ -106,11 +117,14 @@ object FriendsHost : SZFriends.Listener {
     /** The app's navigator while a Friends page is on screen (FriendsPageView). */
     @Volatile var navigator: com.intuition.szfiles.core.feature.Navigator? = null
 
+    /** Locate on a received file: its folder in a new tab, the file selected and in view (the app's SHOW_FILE). */
     private fun locate(path: String): Boolean {
-        val nav = navigator ?: return false
-        val folder = File(path).parentFile ?: return false
-        main.post { nav.open(com.intuition.szfiles.core.vfs.VPath.file(folder)) }
-        return true
+        if (!File(path).isAbsolute) return false
+        val context = AppGraph.context
+        val intent = Intent(com.shenzhen.friends.FriendsPlugin.ACTION_SHOW_FILE).setPackage(context.packageName)
+            .putExtra(com.shenzhen.friends.FriendsPlugin.EXTRA_PATH, path)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(intent) }.onFailure { Log.w(TAG, "locate", it) }.isSuccess
     }
 
     private fun isLauncher(activity: Activity): Boolean {
@@ -170,7 +184,7 @@ object FriendsHost : SZFriends.Listener {
             .put("protocol", JSONObject().put("major", 1).put("minor", 0).put("min_major", 1))
             .put("client", client)
             .put("embedded_helper", JSONObject.NULL)
-            .put("capabilities", JSONArray(CAPABILITIES))
+            .put("capabilities", JSONArray(capabilities()))
             .put("open_formats", JSONArray(OPEN_FORMATS))
             .put("locale", "en")
         SZFriends.send(hello.toString())

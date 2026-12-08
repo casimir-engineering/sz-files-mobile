@@ -108,6 +108,7 @@ if (native) {
     token: () => call("token"),
     openFile: (path) => call("openFile", { path }),
     showFile: (path) => call("showFile", { path }),
+    locateFile: (path) => call("locateFile", { path }),
     openSettings: (target) => call("openSettings", { target }),
     openURL: (url) => call("openURL", { url }),
     shareable: async () => {},

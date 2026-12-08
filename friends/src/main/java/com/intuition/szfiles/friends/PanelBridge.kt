@@ -73,6 +73,7 @@ class PanelBridge(private val web: WebView, val label: String) {
         "token" -> ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         "openFile" -> openFile(a.optString("path"))
         "showFile" -> showFile(a.optString("path"))
+        "locateFile" -> locateFile(a.optString("path"))
         "openSettings" -> command("openUrl", JSONObject().put("url", "szfriends-settings:" + a.optString("target"))) != null
         "openURL" -> {
             val url = a.optString("url")
@@ -151,6 +152,12 @@ class PanelBridge(private val web: WebView, val label: String) {
     private suspend fun openFile(path: String): Boolean {
         if (!FriendsHost.wasOffered(path)) return false
         return command("openFile", JSONObject().put("path", path)) != null
+    }
+
+    /** Locate on a received file (`files.locate`): the file in SZ Files, selected. */
+    private suspend fun locateFile(path: String): Boolean {
+        if (!FriendsHost.wasOffered(path)) return false
+        return command("locate", JSONObject().put("path", path))?.let { JSONObject(it).optBoolean("done") } == true
     }
 
     /** Share… on a received file (a phone's `files.share`): the system's share sheet, through the Kotlin half. */
