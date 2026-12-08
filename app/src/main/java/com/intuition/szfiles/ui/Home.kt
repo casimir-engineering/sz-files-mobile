@@ -29,7 +29,8 @@ import com.intuition.szfiles.core.vfs.VPath
 fun HomeView(app: AppState) {
     val sections = remember { AppGraph.features.homeSections() }
     val byId = sections.associateBy { it.id }
-    val extras = sections.filter { it.id !in HomeSlots.ALL }
+    // Choosing files: the standard rows only (what features add is about other things).
+    val extras = if (app.pick != null) emptyList() else sections.filter { it.id !in HomeSlots.ALL }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = HomeSlots.UNIFIED_DOWNLOAD) {
             val s = byId[HomeSlots.UNIFIED_DOWNLOAD]

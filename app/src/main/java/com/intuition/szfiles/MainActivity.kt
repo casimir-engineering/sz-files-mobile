@@ -52,8 +52,7 @@ class MainActivity : ComponentActivity() {
         if (servicesStarted) return
         servicesStarted = true
         if (hasAccess) askMediaLocation()
-        for (s in AppGraph.features.services()) runCatching { s.start(AppGraph) }
-        AppGraph.scope.launch { com.intuition.szfiles.ui.Collation.warm() }
+        AppServices.startOnce()
     }
 
     private fun allFilesAccess(): Boolean =

@@ -183,6 +183,8 @@ class AppState(
     val context: Context,
     val scope: CoroutineScope,
     val snackbar: SnackbarHostState,
+    /** Set when another app is choosing files through SZ Files (PickActivity): taps choose, nothing changes files. */
+    val pick: PickRequest? = null,
 ) : Navigator {
     val tabs = mutableStateListOf(TabState(Loc.Home))
     var activeTab by mutableIntStateOf(0)
@@ -228,7 +230,8 @@ class AppState(
         scope.launch { s.flow(UiSettings.gridZoom).collect { gridZoom = it } }
         scope.launch { s.flow(CoreSettings.starred).collect { starred = it } }
         scope.launch { s.flow(CoreSettings.bookmarks).collect { b -> bookmarks = b.split('\n').filter { it.isNotBlank() } } }
-        AppGraph.fileOps.conflictHandler = com.intuition.szfiles.core.ops.ConflictHandler { c ->
+        // The picker runs nothing that can conflict, and must not take questions away from the main window.
+        if (pick == null) AppGraph.fileOps.conflictHandler = com.intuition.szfiles.core.ops.ConflictHandler { c ->
             val d = CompletableDeferred<ConflictResolution>()
             conflict = PendingConflict(c, d)
             try { d.await() } finally { conflict = null }
@@ -240,6 +243,7 @@ class AppState(
     // ---- Navigator ----------------------------------------------------------------------------------------
 
     override fun open(path: VPath) {
+        if (pick != null && !pickable(path)) return showMessage("Only files on this device can be chosen here")
         pages.clear(); drawerOpen = false; if (searching) closeSearch()
         com.intuition.szfiles.core.usage.Usage.opened(path, true)
         if (pane.loc != Loc.Folder(path)) FolderPrefetch.start(path, this)
@@ -248,6 +252,7 @@ class AppState(
 
     override fun openFile(entry: FileEntry) {
         if (entry.isDir) return open(entry.path)
+        pick?.let { return choose(it, entry) }
         com.intuition.szfiles.core.usage.Usage.opened(entry.path, false)
         val siblings = pane.shown.filter { !it.isDir && canPreview(it) }
         if (canPreview(entry)) {
@@ -256,6 +261,13 @@ class AppState(
             return
         }
         launchFile(entry, chooser = false)
+    }
+
+    /** Pick mode: a tap on a file chooses it, or ticks it when several can be chosen. */
+    private fun choose(p: PickRequest, entry: FileEntry) {
+        if (!p.accepts(entry)) return showMessage(p.onlyThese)
+        if (entry.path.localPath == null) return showMessage("Only files on this device can be chosen here")
+        if (p.multiple) pane.toggle(entry) else p.onPicked(listOf(entry))
     }
 
     /** Hands the file to another app (ACTION_VIEW; [chooser] = "Open with"). APKs go to the installer. */

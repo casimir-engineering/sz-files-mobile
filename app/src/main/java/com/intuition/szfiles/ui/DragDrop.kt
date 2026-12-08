@@ -62,7 +62,7 @@ fun sameDisk(a: VPath, b: VPath): Boolean {
 }
 
 /** Accepts files dragged from this app and drops them into [target] (highlighted while hovering). */
-fun Modifier.dropTarget(app: AppState, target: VPath): Modifier = composed {
+fun Modifier.dropTarget(app: AppState, target: VPath): Modifier = if (app.pick != null) this else composed {
     var over by remember { mutableStateOf(false) }
     val t = remember(target) {
         object : DragAndDropTarget {

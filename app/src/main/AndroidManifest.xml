@@ -43,6 +43,27 @@
             </intent-filter>
         </activity>
 
+        <!-- Other apps choose files here (open/attach a file). Its own browser state, in the caller's task. -->
+        <activity
+            android:name=".PickActivity"
+            android:exported="true"
+            android:label="SZ Files"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|density|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.OPEN_DOCUMENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <!-- "Save to SZ Files" in other apps' share sheets: files land in a folder the person picks. -->
         <activity-alias
             android:name=".SaveToSzFiles"
