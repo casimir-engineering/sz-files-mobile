@@ -605,10 +605,10 @@ private fun safRootName(p: VPath): String = runCatching {
     android.provider.DocumentsContract.getTreeDocumentId(tree).substringAfterLast(':').substringAfterLast('/').ifEmpty { null }
 }.getOrNull() ?: "Folder"
 
-/** A short name for a place: a volume label, "Home", or the folder name. */
+/** A short name for a place: a volume label ("Internal storage"), or the folder name. */
 fun placeLabel(p: VPath): String {
     val loc = AppGraph.vfs.locationOf(p)
-    if (p == AppGraph.vfs.home) return "Home"
+    if (p == AppGraph.vfs.home) return loc?.takeIf { it.root == p }?.label ?: "Internal storage"
     if (loc != null && loc.root == p) return loc.label
     return when (p.scheme) {
         Schemes.TRASH -> if (p.isRoot) "Trash" else p.name
