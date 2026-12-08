@@ -5,6 +5,8 @@ import com.intuition.szfiles.core.friends.FriendsApi
 import com.intuition.szfiles.core.friends.FriendsException
 import com.intuition.szfiles.core.friends.FriendsRecipient
 import com.intuition.szfiles.core.vfs.VPath
+import app.shenzhen.friends.plugin.FriendsHost
+import app.shenzhen.friends.plugin.FriendsPerson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,40 +20,22 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** A row of the Friends list as the app's own screens use it (Send to a friend, Share with a friend). */
-data class Person(
-    val id: String,
-    val name: String,
-    val you: Boolean,
-    val avatar: JSONObject?,
-    /** Connected now: nearby or online. */
-    val reachable: Boolean,
-    /** Takes files (friends and the You row; not requests or people blocked). */
-    val takesFiles: Boolean,
-)
+typealias Person = FriendsPerson
 
-internal fun people(list: JSONObject?): List<Person> {
-    val rows = list?.optJSONArray("rows") ?: return emptyList()
-    val out = ArrayList<Person>()
-    for (i in 0 until rows.length()) {
-        val r = rows.optJSONObject(i) ?: continue
-        val kind = r.optJSONObject("route")?.optString("kind")
-        out += Person(
-            id = r.optString("conversation_id"),
-            name = r.optString("title"),
-            you = r.optString("kind") == "you",
-            avatar = r.optJSONObject("avatar"),
-            reachable = kind == "local" || kind == "online",
-            takesFiles = !r.isNull("drop_label") && !r.optBoolean("blocked"),
-        )
+/**
+ * An intent to Friends from the app's own Kotlin (the library's FriendsHost.call), its refusal as the app's own
+ * [FriendsException] so every module reads it the same way.
+ */
+internal suspend fun friendsCall(kind: String, fields: JSONObject = JSONObject(), timeoutMs: Long = 30_000): JSONObject =
+    try {
+        FriendsHost.call(kind, fields, timeoutMs)
+    } catch (e: app.shenzhen.friends.plugin.FriendsException) {
+        throw FriendsException(e.code, e.message)
     }
-    // The person's own devices first, then friends in the list's order.
-    return out.sortedBy { if (it.you) 0 else 1 }
-}
 
 /** What the app sends and shares through Friends; also [FriendsApi] for the other modules. */
 object Friends : FriendsApi {
-    val people: StateFlow<List<Person>> =
-        FriendsHost.list.map { people(it) }.stateIn(AppGraph.scope, SharingStarted.Eagerly, emptyList())
+    val people: StateFlow<List<Person>> = FriendsHost.people
 
     override val recipients: StateFlow<List<FriendsRecipient>> = people
         .map { list -> list.filter { it.takesFiles }.map { FriendsRecipient(it.id, it.name, it.you, it.reachable) } }
@@ -71,7 +55,7 @@ object Friends : FriendsApi {
             }
         }
         val token = java.util.UUID.randomUUID().toString()
-        val result = FriendsHost.call(
+        val result = friendsCall(
             "send_files",
             JSONObject().put("conversation_id", recipientId).put("files", objects).put("client_token", token),
         )

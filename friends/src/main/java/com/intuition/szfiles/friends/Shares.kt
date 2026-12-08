@@ -1,5 +1,6 @@
 package com.intuition.szfiles.friends
 
+import app.shenzhen.friends.plugin.FriendsHost
 import com.intuition.szfiles.core.AppGraph
 import com.intuition.szfiles.core.friends.FriendsException
 import com.intuition.szfiles.core.settings.Setting
@@ -81,7 +82,7 @@ object Shares {
     // --- What this person shares ---------------------------------------------------------------------------------
 
     suspend fun refreshGrants(): List<FriendGrants> {
-        val result = FriendsHost.call("list_shared_folders")
+        val result = friendsCall("list_shared_folders")
         val friends = result.optJSONArray("friends") ?: JSONArray()
         val out = ArrayList<FriendGrants>()
         for (i in 0 until friends.length()) {
@@ -112,7 +113,7 @@ object Shares {
             if (f == null) list.put(JSONObject().put("name", UNIFIED_NAME).put("items", JSONArray(unifiedItems())))
             else list.put(JSONObject().put("path", f))
         }
-        FriendsHost.call("set_shared_folders", JSONObject().put("conversation_id", conversationId).put("folders", list))
+        friendsCall("set_shared_folders", JSONObject().put("conversation_id", conversationId).put("folders", list))
         refreshGrants()
     }
 
@@ -215,7 +216,7 @@ object Shares {
 
     /** A friend's shared folders: folder id by the name shown, as their device answers now. */
     suspend fun roots(conversationId: String): List<Pair<String, String>> {
-        val result = FriendsHost.call("browse_shared", JSONObject().put("conversation_id", conversationId), 30_000)
+        val result = friendsCall("browse_shared", JSONObject().put("conversation_id", conversationId), 30_000)
         val folders = result.optJSONArray("folders") ?: JSONArray()
         val seen = HashMap<String, Int>()
         return (0 until folders.length()).mapNotNull { i ->

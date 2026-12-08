@@ -40,6 +40,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import java.io.File
+import app.shenzhen.friends.plugin.FriendsConfig
+import app.shenzhen.friends.plugin.FriendsHost
 
 /** Shenzhen Friends in SZ Files: the embedded core, its panel, sending, folder sharing and friends' shared folders. */
 object FriendsFeature : Feature {
@@ -54,7 +56,11 @@ object FriendsFeature : Feature {
     }
 
     override fun onStart(app: AppGraph) {
-        FriendsHost.install(app.context as Application)
+        FriendsHost.install(app.context as Application, FriendsConfig(appName = "SZ Files", linkScheme = "szfiles", logTag = "SZFiles.Friends"))
+        // Show in folder on a received file: its folder here, in SZ Files.
+        com.shenzhen.friends.FriendsPlugin.locate = ::locate
+        // Files Friends received, so the index knows them as Friends' (ReceivedLog).
+        FriendsHost.keep("received", requires = "received.folder") { ReceivedLog.take(it) }
         app.vfs.register(FriendsProvider)
         FriendsApi.instance = Friends
         Shares.start()
@@ -99,12 +105,12 @@ object FriendsFeature : Feature {
     )
 
     override fun screens() = listOf(
-        FeatureScreen("friends/panel") { arg -> FriendsPageView(PanelPage.PANEL, arg) },
+        FeatureScreen("friends/panel") { arg -> FriendsScreen(arg) },
     )
 
     override fun settingsPages() = listOf(
         SettingsPage("friends", "Friends", order = 400, icon = Icons.Rounded.People,
-            summary = "Notifications, received files, your devices") { FriendsPageView(PanelPage.SETTINGS) },
+            summary = "Notifications, received files, your devices") { FriendsSettingsScreen() },
         SettingsPage("friends.shared", "Shared with friends", order = 410, icon = Icons.Rounded.FolderShared,
             summary = "Folders your friends can open") { SharedWithFriendsPage() },
     )
@@ -166,12 +172,21 @@ object FriendsFeature : Feature {
             FriendsHost.pendingOpen.value = null
             nav.openScreen("friends/panel", if (o.shared) "shared" else "open:${o.conversationId.orEmpty()}")
         }
-        DisposableEffect(activity) { onDispose { if (activity.isFinishing || activity.isDestroyed) PanelPage.destroy(activity) } }
         when (val s = sheet.collectAsState().value) {
             is Sheet.Send -> SendSheet(s.items, nav, otherApps = { shareWithApps(activity, s.items) }) { sheet.value = null }
             is Sheet.ShareFolder -> ShareFolderSheet(s.title, s.path, nav) { sheet.value = null }
             null -> {}
         }
+    }
+
+    /** Locate on a received file: its folder in a new tab, the file selected and in view (the app's SHOW_FILE). */
+    private fun locate(path: String): Boolean {
+        if (!File(path).isAbsolute) return false
+        val context = AppGraph.context
+        val intent = Intent(com.shenzhen.friends.FriendsPlugin.ACTION_SHOW_FILE).setPackage(context.packageName)
+            .putExtra(com.shenzhen.friends.FriendsPlugin.EXTRA_PATH, path)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(intent) }.onFailure { android.util.Log.w("SZFiles.Friends", "locate", it) }.isSuccess
     }
 
     /** "Other apps": Android's share sheet with the files (folders can't go this way). */

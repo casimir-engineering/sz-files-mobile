@@ -1,7 +1,8 @@
-package com.intuition.szfiles.friends
+package app.shenzhen.friends.plugin
 
 import android.app.Activity
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -9,29 +10,55 @@ import android.os.Looper
 import android.util.Log
 import androidx.activity.ComponentActivity
 import app.shenzhen.friends.embed.SZFriends
-import com.intuition.szfiles.core.AppGraph
-import com.intuition.szfiles.core.friends.FriendsException
+import app.shenzhen.friends.notify.Notifications
+import app.tauri.plugin.Channel
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
+/** An intent Friends refused, with its error code and, when it gave one, the sentence to show. */
+class FriendsException(val code: String, message: String? = null) : Exception(message)
+
 /**
- * The one connection SZ Files has to the embedded Friends core (friends-core, `SZFriends`), shared by the panel's
- * WebViews and the app's own screens: it says hello, routes each reply to whoever sent the intent and each snapshot
- * to whoever owns the subscription, as the Tauri plugin's host and router do (tauri/src/host.rs, router.rs).
+ * What the app is, for Friends: its name (in the background notification, "Show in <app>" on received files), the URL
+ * scheme of its notification taps (`<linkScheme>://friends[/conversation/<id>]`), and what received files offer.
+ */
+data class FriendsConfig(
+    val appName: String,
+    val linkScheme: String,
+    /** Received files offer Open in these formats (extensions); `*` for every file (Friends' openFile says when none opens). */
+    val openFormats: List<String> = listOf("*"),
+    /**
+     * Whether the library opens Friends itself on a notification's tap (it sets [FriendsHost.pendingOpen]). False when
+     * the app's own navigation routes `<linkScheme>://friends/…` links.
+     */
+    val handlesLinks: Boolean = true,
+    /** The tag of the library's log lines. */
+    val logTag: String = "SZFriends.Plugin",
+)
+
+/**
+ * The one connection an app has to the embedded Friends core (`SZFriends`), shared by the panel's WebViews and the
+ * app's own screens: it says hello, routes each reply to whoever sent the intent and each snapshot to whoever owns the
+ * subscription, as the Tauri plugin's host and router do (tauri/src/host.rs, router.rs).
  *
- * Owners: [HOST] (this app's Kotlin: the badge, the list for Send to a friend, shared folders) or a WebView's label.
+ * Owners: [HOST] (the app's own Kotlin: the badge, the list for Send to a friend, views it keeps) or a WebView's label.
  */
 object FriendsHost : SZFriends.Listener {
     const val HOST = "host"
-    private const val TAG = "SZFiles.Friends"
-    const val LINK_SCHEME = "szfiles"
 
     /** What the panel implements (PROTOCOL.md § Capabilities), as Shenzhen 3D's Android build says it, plus `files.share`. */
     private val CAPABILITIES = listOf(
@@ -39,19 +66,27 @@ object FriendsHost : SZFriends.Listener {
         "transfers.progress", "notifications.focus", "background.reachable", "files.share",
     )
 
+    private lateinit var app: Application
+    lateinit var config: FriendsConfig
+        private set
+    private val tag get() = if (::config.isInitialized) config.logTag else "SZFriends.Plugin"
+
+    /** The library's own scope: work that outlives a screen (sending, unsubscribing). */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** The application's context, once [install] ran. */
+    val context: Context get() = app
+
     /**
-     * This connection's capabilities: Locate on received files (`files.locate`, SZ Files shows them itself), and in a
-     * guest (another app holds Friends here) `friends.guest` without Stay reachable, which is that app's.
+     * This connection's capabilities: Locate on received files when SZ Files is here to show them (`files.locate`),
+     * and in a guest (another app holds Friends here) `friends.guest` without Stay reachable, which is that app's.
      */
     private fun capabilities(): List<String> {
         val guest = runCatching { SZFriends.role() == "guest" }.getOrDefault(false)
-        val locate = runCatching { com.shenzhen.friends.FriendsPlugin.showsFiles(AppGraph.context) }.getOrDefault(false)
+        val locate = runCatching { com.shenzhen.friends.FriendsPlugin.showsFiles(app) }.getOrDefault(false)
         return CAPABILITIES.filter { !(guest && it == "background.reachable") } +
             listOfNotNull("files.locate".takeIf { locate }, "friends.guest".takeIf { guest })
     }
-
-    /** Every received file offers Open: the app that opens it on this phone (Friends' openFile says when none does). */
-    private val OPEN_FORMATS = listOf("*")
 
     private val main = Handler(Looper.getMainLooper())
     private val lock = Any()
@@ -68,24 +103,36 @@ object FriendsHost : SZFriends.Listener {
     private var welcome: JSONObject? = null
     private var badgeData: JSONObject? = null
     private var listSubscription: String? = null
-    private var receivedSubscription: String? = null
+    /** The app's own subscriptions besides the badge and the list: their snapshots. */
+    private val watchers = HashMap<String, (JSONObject) -> Unit>()
+    /** Views the app keeps subscribed on every connection ([keep]). */
+    private val kept = ArrayList<Kept>()
     /** Received files the core offered to open: Open and Share… take only these. */
     private val offered = LinkedHashSet<String>()
+
+    private class Kept(val view: String, val requires: String?, val onData: (JSONObject?) -> Unit)
 
     private val _ready = MutableStateFlow(false)
     /** The core answered hello and the app may send intents. */
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
     private val _badge = MutableStateFlow<JSONObject?>(null)
+    /** The `badge` view's data: `count` is how many conversations wait for the person. */
     val badge: StateFlow<JSONObject?> = _badge.asStateFlow()
 
     private val _list = MutableStateFlow<JSONObject?>(null)
-    /** The `list` view's data (PROTOCOL.md § Views, list), for Send to a friend and the left pane. */
+    /** The `list` view's data (PROTOCOL.md § Views, list), for Send to a friend. */
     val list: StateFlow<JSONObject?> = _list.asStateFlow()
 
-    /** Where a notification's tap or a share from another app asks to go: the panel (null = its list). */
+    /** The person's own devices and their friends, for the app's own screens (FriendsSendSheet, FriendsPeopleSheet). */
+    val people: StateFlow<List<FriendsPerson>> by lazy {
+        list.map { friendsPeople(it) }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
+    /** Where a notification's tap or a share from another app asks to go: show Friends, then clear this. */
     val pendingOpen = MutableStateFlow<OpenRequest?>(null)
 
+    /** [conversationId] null: the list. [shared]: files another app shared with "Send to a friend" wait. */
     class OpenRequest(val conversationId: String?, val shared: Boolean = false)
 
     private class Pending(val owner: String, val kind: String, val fields: JSONObject, val done: CompletableDeferred<Routed>)
@@ -93,15 +140,20 @@ object FriendsHost : SZFriends.Listener {
 
     // --- Start -------------------------------------------------------------------------------------------------
 
-    /** From FriendsFeature.onStart: every SZ Files activity reaches Friends from its onCreate (SZFriends.attach). */
-    fun install(app: Application) {
-        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+    /**
+     * Once, from `Application.onCreate` (or before the first activity is created): the launcher activity reaches
+     * Friends from its onCreate (SZFriends.attach), and its intents (notification taps, shared files) reach [pendingOpen].
+     */
+    fun install(application: Application, config: FriendsConfig) {
+        if (::app.isInitialized) return
+        app = application
+        this.config = config
+        application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
                 if (activity !is ComponentActivity || !isLauncher(activity)) return
-                runCatching { SZFriends.attach(activity) }.onFailure { Log.e(TAG, "attach", it) }
+                holdReachableService(activity)
+                runCatching { SZFriends.attach(activity) }.onFailure { Log.e(tag, "attach", it) }
                 attached = true
-                // Show in folder on a received file: its folder here, in SZ Files.
-                com.shenzhen.friends.FriendsPlugin.locate = ::locate
                 takeIntent(activity.intent)
                 activity.addOnNewIntentListener { takeIntent(it) }
             }
@@ -110,21 +162,22 @@ object FriendsHost : SZFriends.Listener {
             override fun onActivityPaused(activity: Activity) {}
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
-            override fun onActivityDestroyed(activity: Activity) {}
+            // A Friends page belongs to its activity: it goes with it.
+            override fun onActivityDestroyed(activity: Activity) = PanelPage.destroy(activity)
         })
     }
 
-    /** The app's navigator while a Friends page is on screen (FriendsPageView). */
-    @Volatile var navigator: com.intuition.szfiles.core.feature.Navigator? = null
-
-    /** Locate on a received file: its folder in a new tab, the file selected and in view (the app's SHOW_FILE). */
-    private fun locate(path: String): Boolean {
-        if (!File(path).isAbsolute) return false
-        val context = AppGraph.context
-        val intent = Intent(com.shenzhen.friends.FriendsPlugin.ACTION_SHOW_FILE).setPackage(context.packageName)
-            .putExtra(com.shenzhen.friends.FriendsPlugin.EXTRA_PATH, path)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching { context.startActivity(intent) }.onFailure { Log.w(TAG, "locate", it) }.isSuccess
+    /**
+     * With "Stay reachable in the background" on, the Kotlin half starts its foreground service when the activity
+     * resumes, but the service stops at once without going to the foreground while the core has not started yet
+     * (it takes that for a restart without the app), and Android then ends the app. Until the core's own channel
+     * arrives (notifySetup), a stand-in that refuses every event lets the service start; refused events stay where
+     * they are (a notification tap's key is reported again when the core is set up).
+     */
+    private fun holdReachableService(activity: Activity) {
+        if (Notifications.responses != null) return
+        if (!Notifications.preferences(activity).getBoolean(Notifications.BACKGROUND_ON, false)) return
+        Notifications.responses = Channel(-1) { throw IllegalStateException("Friends is starting") }
     }
 
     private fun isLauncher(activity: Activity): Boolean {
@@ -132,11 +185,12 @@ object FriendsHost : SZFriends.Listener {
         return launch == null || launch == activity.javaClass.name
     }
 
-    /** A notification's tap (`szfiles://friends[/conversation/<id>]`) or files shared with "Send to a friend". */
+    /** A notification's tap (`<scheme>://friends[/conversation/<id>]`) or files shared with "Send to a friend". */
     private fun takeIntent(intent: Intent?) {
         intent ?: return
         val data = intent.data
-        if (intent.action == Intent.ACTION_VIEW && data?.scheme == LINK_SCHEME && data.host == "friends") {
+        if (intent.action == Intent.ACTION_VIEW) {
+            if (!config.handlesLinks || data?.scheme != config.linkScheme || data.host != "friends") return
             val path = data.path.orEmpty()
             val id = path.removePrefix("/conversation/").takeIf { path.startsWith("/conversation/") && it.isNotEmpty() }
             pendingOpen.value = OpenRequest(id)
@@ -145,17 +199,17 @@ object FriendsHost : SZFriends.Listener {
         }
     }
 
-    /** After the first frame (FriendsService): loads the library and starts the core; hello follows in onConnected. */
+    /** After the app's first frame: loads the library and starts the core; hello follows in onConnected. */
     fun start() {
         if (started) return
         if (!attached) {
-            Log.w(TAG, "no activity attached: Friends waits")
+            Log.w(tag, "no activity attached: Friends waits")
             return
         }
         started = true
         val ok = runCatching {
-            SZFriends.start(SZFriends.Config(appName = "SZ Files", linkScheme = LINK_SCHEME), this)
-        }.onFailure { Log.e(TAG, "start", it) }.getOrDefault(false)
+            SZFriends.start(SZFriends.Config(appName = config.appName, linkScheme = config.linkScheme), this)
+        }.onFailure { Log.e(tag, "start", it) }.getOrDefault(false)
         if (!ok) onUnavailable()
         synchronized(lock) { if (linkState == "idle") linkState = "connecting" }
         announce()
@@ -172,20 +226,20 @@ object FriendsHost : SZFriends.Listener {
         }
         announce()
         val client = JSONObject()
-            .put("app_id", AppGraph.context.packageName)
-            .put("app_name", "SZ Files")
+            .put("app_id", app.packageName)
+            .put("app_name", config.appName)
             .put("app_version", appVersion())
             .put("toolkit", "android")
-            .put("reveal_in", "SZ Files")
+            .put("reveal_in", config.appName)
             .put("pid", android.os.Process.myPid())
-            .put("url_scheme", LINK_SCHEME)
+            .put("url_scheme", config.linkScheme)
         val hello = JSONObject()
             .put("type", "hello").put("id", "1")
             .put("protocol", JSONObject().put("major", 1).put("minor", 0).put("min_major", 1))
             .put("client", client)
             .put("embedded_helper", JSONObject.NULL)
             .put("capabilities", JSONArray(capabilities()))
-            .put("open_formats", JSONArray(OPEN_FORMATS))
+            .put("open_formats", JSONArray(config.openFormats))
             .put("locale", "en")
         SZFriends.send(hello.toString())
     }
@@ -226,7 +280,7 @@ object FriendsHost : SZFriends.Listener {
         held.clear()
         welcome = null
         listSubscription = null
-        receivedSubscription = null
+        watchers.clear()
         val lost = pending.toMap()
         pending.clear()
         for ((id, p) in lost) p.done.complete(Routed(error(id, "connection_lost", true), null))
@@ -238,7 +292,7 @@ object FriendsHost : SZFriends.Listener {
     }
 
     private fun hostSubscribe() {
-        AppGraph.scope.launchIo {
+        scope.launch(Dispatchers.IO) {
             runCatching { request(HOST, "subscribe", JSONObject().put("view", "badge")) }
             runCatching {
                 val routed = request(HOST, "subscribe", JSONObject().put("view", "list"))
@@ -246,14 +300,24 @@ object FriendsHost : SZFriends.Listener {
                 synchronized(lock) { listSubscription = sub }
                 routed.snapshot?.let { _list.value = it.optJSONObject("data") }
             }
-            // Files Friends received, so the index knows them as Friends' (ReceivedLog).
-            if ("received.folder" in helperCapabilities()) runCatching {
-                val routed = request(HOST, "subscribe", JSONObject().put("view", "received"))
-                val sub = routed.reply.optJSONObject("result")?.optString("subscription")
-                synchronized(lock) { receivedSubscription = sub }
-                routed.snapshot?.let { ReceivedLog.take(it.optJSONObject("data")) }
+            for (k in synchronized(lock) { kept.toList() }) {
+                if (k.requires != null && k.requires !in helperCapabilities()) continue
+                runCatching {
+                    val routed = request(HOST, "subscribe", JSONObject().put("view", k.view))
+                    val sub = routed.reply.optJSONObject("result")?.optString("subscription")?.ifEmpty { null }
+                    sub?.let { watch(it) { frame -> k.onData(frame.optJSONObject("data")) } }
+                    routed.snapshot?.let { k.onData(it.optJSONObject("data")) }
+                }
             }
         }
+    }
+
+    /**
+     * Keeps [view] subscribed for the app on every connection (when the core has [requires], if given): its data
+     * arrives in [onData], on a thread of the library's.
+     */
+    fun keep(view: String, requires: String? = null, onData: (JSONObject?) -> Unit) {
+        synchronized(lock) { kept += Kept(view, requires, onData) }
     }
 
     // --- Intents -----------------------------------------------------------------------------------------------
@@ -279,17 +343,17 @@ object FriendsHost : SZFriends.Listener {
     }
 
     /** `fields` with each file's path one Friends can read (SZFriends.prepareFiles); null when one cannot be handed over. */
-    private suspend fun prepared(fields: JSONObject): JSONObject? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    private suspend fun prepared(fields: JSONObject): JSONObject? = withContext(Dispatchers.IO) {
         val copy = JSONObject(fields.toString())
         val files = copy.optJSONArray("files") ?: return@withContext copy
         val paths = (0 until files.length()).map { files.optJSONObject(it)?.optString("path").orEmpty() }
-        val ready = runCatching { SZFriends.prepareFiles(paths) }.onFailure { Log.w(TAG, "files not handed to Friends", it) }
+        val ready = runCatching { SZFriends.prepareFiles(paths) }.onFailure { Log.w(tag, "files not handed to Friends", it) }
             .getOrNull() ?: return@withContext null
         ready.forEachIndexed { i, path -> files.optJSONObject(i)?.put("path", path) }
         copy
     }
 
-    /** An intent from this app's Kotlin: its `result`, or [FriendsException] with the error's code. */
+    /** An intent from the app's own Kotlin: its `result`, or [FriendsException] with the error's code. */
     suspend fun call(kind: String, fields: JSONObject = JSONObject(), timeoutMs: Long = 30_000): JSONObject {
         val routed = withTimeout(timeoutMs) { request(HOST, kind, fields) }
         val reply = routed.reply
@@ -298,6 +362,22 @@ object FriendsHost : SZFriends.Listener {
             throw FriendsException(error?.optString("code") ?: "failed", error?.optString("message")?.takeIf { it.isNotEmpty() && it != "null" })
         }
         return reply.optJSONObject("result") ?: JSONObject()
+    }
+
+    /**
+     * Sends files to a conversation (a friend, or the person's own devices): each a path this app can read, staged
+     * where it stays until sent ([newOutgoingFolder]). Returns the transfer ids.
+     */
+    suspend fun sendFiles(conversationId: String, files: List<File>): List<String> = withContext(Dispatchers.IO) {
+        val objects = JSONArray()
+        for (f in files) objects.put(JSONObject().put("path", f.absolutePath).put("display_name", f.name))
+        val result = call(
+            "send_files",
+            JSONObject().put("conversation_id", conversationId).put("files", objects)
+                .put("client_token", java.util.UUID.randomUUID().toString()),
+        )
+        val ids = result.optJSONArray("transfer_ids") ?: JSONArray()
+        (0 until ids.length()).map { ids.optString(it) }
     }
 
     private fun reply(frame: JSONObject) {
@@ -341,13 +421,15 @@ object FriendsHost : SZFriends.Listener {
         }
         when {
             owner == HOST && frame.optString("view") == "badge" -> badgeSnapshot(frame)
-            owner == HOST -> when (subscription) {
-                listSubscription -> _list.value = frame.optJSONObject("data")
-                receivedSubscription -> ReceivedLog.take(frame.optJSONObject("data"))
-            }
+            owner == HOST -> if (subscription == listSubscription) _list.value = frame.optJSONObject("data")
+                else synchronized(lock) { watchers[subscription] }?.invoke(frame)
             else -> deliverTo(owner!!, JSONObject().put("kind", "snapshot").put("frame", frame))
         }
     }
+
+    /** The snapshots of a subscription the app made itself ([request] with [HOST]) go to [onSnapshot]. */
+    fun watch(subscription: String, onSnapshot: (JSONObject) -> Unit) = synchronized(lock) { watchers[subscription] = onSnapshot }
+    fun unwatch(subscription: String) = synchronized(lock) { watchers.remove(subscription) }
 
     private fun takeHeld(subscription: String): JSONObject? {
         val i = held.indexOfFirst { it.first == subscription }
@@ -388,13 +470,13 @@ object FriendsHost : SZFriends.Listener {
 
     // --- Windows (the panel's WebViews) -------------------------------------------------------------------------
 
-    fun join(label: String, deliver: (JSONObject) -> Unit): JSONObject {
+    internal fun join(label: String, deliver: (JSONObject) -> Unit): JSONObject {
         synchronized(lock) { windows[label] = deliver }
         return status()
     }
 
     /** A WebView went away or reloaded: its subscriptions end and its waiting intents answer as lost. */
-    fun forget(label: String) {
+    internal fun forget(label: String) {
         val subscriptions: List<String>
         synchronized(lock) {
             if (windows.remove(label) == null) return
@@ -406,12 +488,12 @@ object FriendsHost : SZFriends.Listener {
                 p.done.complete(Routed(error(id, "connection_lost", true), null))
             }
         }
-        AppGraph.scope.launchIo {
+        scope.launch(Dispatchers.IO) {
             for (s in subscriptions) runCatching { request(HOST, "unsubscribe", JSONObject().put("subscription", s)) }
         }
     }
 
-    fun status(): JSONObject = synchronized(lock) {
+    internal fun status(): JSONObject = synchronized(lock) {
         val w = welcome
         JSONObject()
             .put("available", !unavailable)
@@ -429,6 +511,7 @@ object FriendsHost : SZFriends.Listener {
             .put("badge", badgeData ?: JSONObject.NULL)
     }
 
+    /** What the core here can do (its welcome's capabilities, e.g. `folders.share`, `conversation.preview`). */
     fun helperCapabilities(): Set<String> = synchronized(lock) {
         val a = welcome?.optJSONArray("capabilities") ?: return emptySet()
         (0 until a.length()).map { a.optString(it) }.toSet()
@@ -452,8 +535,7 @@ object FriendsHost : SZFriends.Listener {
             .put("retryable", retryable).put("details", JSONObject()))
 
     private fun appVersion(): String = runCatching {
-        val ctx = AppGraph.context
-        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "0"
+        app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "0"
     }.getOrDefault("0")
 
     // --- Places ------------------------------------------------------------------------------------------------
@@ -464,16 +546,13 @@ object FriendsHost : SZFriends.Listener {
      * Friends' folder (the store, thumbnails, pictures, the animal set): this app's noBackupFilesDir, or the home
      * app's when Friends lives in another app on this phone (read through SZFriends.read then).
      */
-    val home: File get() = File(friendsDir ?: AppGraph.context.noBackupFilesDir.absolutePath)
+    val home: File get() = File(friendsDir ?: app.noBackupFilesDir.absolutePath)
 
     /** Where files picked or staged for sending go, each in a new private folder of this app (as the plugin stages them). */
     fun newOutgoingFolder(): File {
         val bytes = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
-        val dir = File(AppGraph.context.noBackupFilesDir, "Friends/Outgoing/" + bytes.joinToString("") { "%02x".format(it) })
+        val dir = File(app.noBackupFilesDir, "Friends/Outgoing/" + bytes.joinToString("") { "%02x".format(it) })
         dir.mkdirs()
         return dir
     }
 }
-
-internal fun kotlinx.coroutines.CoroutineScope.launchIo(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) =
-    launch(kotlinx.coroutines.Dispatchers.IO, block = block)

@@ -1,5 +1,6 @@
 package com.intuition.szfiles.friends
 
+import app.shenzhen.friends.plugin.FriendsHost
 import com.intuition.szfiles.core.ui.*
 
 import android.os.Environment

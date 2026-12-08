@@ -19,7 +19,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 
 dependencies {
     implementation(project(":core"))
-    // Shenzhen Friends' Android half and core (vendored by tools/update-friends.sh).
+    // Shenzhen Friends' Android half and core (vendored by the monorepo's android/tools/vendor.sh, pinned in friends-core/friends.lock).
     implementation(project(":friends-core"))
     // Libraries only this module uses: full coordinates here, not in the shared catalog.
     implementation("androidx.activity:activity-compose:1.11.0")

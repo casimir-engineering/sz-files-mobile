@@ -57,7 +57,7 @@ object FriendsProvider : VfsProvider {
         var from = 0L
         while (true) {
             val result = guard(dir) {
-                FriendsHost.call("browse_shared", fields(dir, folder, inside).put("from", from), 30_000)
+                friendsCall("browse_shared", fields(dir, folder, inside).put("from", from), 30_000)
             }
             val entries = result.optJSONArray("entries") ?: return@flow emit(emptyList())
             emit((0 until entries.length()).mapNotNull { i -> entries.optJSONObject(i)?.let { entry(dir.resolve(it.optString("name")), it) } })
@@ -69,7 +69,7 @@ object FriendsProvider : VfsProvider {
         if (path.isRoot) return FileEntry(path, isDir = true, name = Shares.sharedFoldersLabel(Shares.nameOf(path.authority)))
         val (folder, inside) = locate(path)
         if (inside.isEmpty()) return FileEntry(path, isDir = true)
-        val result = guard(path) { FriendsHost.call("stat_shared", fields(path, folder, inside), 30_000) }
+        val result = guard(path) { friendsCall("stat_shared", fields(path, folder, inside), 30_000) }
         return entry(path, result.optJSONObject("entry") ?: throw VfsException.NotFound(path))
     }
 
@@ -80,7 +80,7 @@ object FriendsProvider : VfsProvider {
         val into = File(AppGraph.context.cacheDir, "friends-copies/" + java.util.UUID.randomUUID())
         into.mkdirs()
         guard(path) {
-            FriendsHost.call("copy_shared", fields(path, folder, inside).put("destination", into.absolutePath), 30_000)
+            friendsCall("copy_shared", fields(path, folder, inside).put("destination", into.absolutePath), 30_000)
         }
         val file = File(into, path.name)
         // The copy arrives as any file from a friend does, published here whole once it is complete.

@@ -1,18 +1,12 @@
-package com.intuition.szfiles.friends
+package app.shenzhen.friends.plugin
 
 import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.util.Base64
 import android.webkit.JavascriptInterface
-import android.webkit.MimeTypeMap
 import android.webkit.WebView
-import androidx.core.content.FileProvider
 import app.shenzhen.friends.embed.SZFriends
-import com.intuition.szfiles.core.AppGraph
-import com.intuition.szfiles.core.vfs.VPath
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,21 +16,19 @@ import java.io.File
 import java.security.SecureRandom
 
 /**
- * `window.shenzhenFriends` for the panel's page (friends/panel/bridge-android.ts): each call arrives with a number
- * and is answered with `window.__szf.done(number, ok, json)`; events go out with `window.__szf.event(json)`. What
- * each method does is what tauri-plugin-szfriends' commands do on a phone (tauri/src/commands.rs).
+ * `window.shenzhenFriends` for the panel's page (panel/bridge-android.ts): each call arrives with a number and is
+ * answered with `window.__szf.done(number, ok, json)`; events go out with `window.__szf.event(json)`. What each method
+ * does is what tauri-plugin-szfriends' commands do on a phone (tauri/src/commands.rs).
  */
 @SuppressLint("SetJavaScriptEnabled")
-class PanelBridge(private val web: WebView, val label: String) {
-    /** Set by the screen: a received file shown in SZ Files' own browser. */
-    var onShowFolder: ((VPath) -> Unit)? = null
-
-    private val context: Context get() = web.context
+internal class PanelBridge(private val web: WebView, val label: String) {
+    /** The panel's options while it is on screen (FriendsPanel): the app's own Open and what `#` attaches. */
+    @Volatile var options: FriendsPanelOptions = FriendsPanelOptions()
 
     @JavascriptInterface
     fun call(id: Int, method: String, args: String) {
         val a = runCatching { JSONObject(args) }.getOrDefault(JSONObject())
-        AppGraph.scope.launch(Dispatchers.IO) {
+        FriendsHost.scope.launch(Dispatchers.IO) {
             val answer = runCatching { run(method, a) }
             val (ok, value) = answer.fold({ true to it }, { false to (it.message ?: "failed") })
             val json = when (value) {
@@ -70,6 +62,7 @@ class PanelBridge(private val web: WebView, val label: String) {
         "sharedFiles" -> phoneCopies("sharedFiles") ?: JSONArray()
         "classify" -> classify(a.optJSONArray("paths") ?: JSONArray())
         "stage" -> stage(a.optString("name"), Base64.decode(a.optString("data"), Base64.DEFAULT))
+        "attachDocument" -> attachDocument(a.optString("key"))
         "token" -> ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         "openFile" -> openFile(a.optString("path"))
         "showFile" -> showFile(a.optString("path"))
@@ -86,7 +79,7 @@ class PanelBridge(private val web: WebView, val label: String) {
 
     /** One of the Kotlin half's commands (FriendsPlugin), answered on whichever thread it answers. */
     private suspend fun command(name: String, args: JSONObject): String? {
-        val done = kotlinx.coroutines.CompletableDeferred<String?>()
+        val done = CompletableDeferred<String?>()
         withContext(Dispatchers.Main) { SZFriends.command(name, args) { resolved, _ -> done.complete(resolved) } }
         return done.await()
     }
@@ -127,11 +120,18 @@ class PanelBridge(private val web: WebView, val label: String) {
     }
 
     private fun stage(name: String, bytes: ByteArray): String {
-        require(name.isNotEmpty() && !name.startsWith(".") && name.length <= 200 && name.none { it == '/' || it == '\\' || it == '\u0000' }) { "Invalid name" }
-        require(bytes.size <= 250_000_000) { "Too large" }
+        require(name.isNotEmpty() && !name.startsWith(".") && name.length <= 200 && name.none { it == '/' || it == '\\' || it == '\u0000' }) { "This file name can't be used." }
+        require(bytes.size <= 250_000_000) { "Files over 250 MB can't be sent." }
         val file = File(FriendsHost.newOutgoingFolder(), name)
         file.writeBytes(bytes)
         return file.absolutePath
+    }
+
+    /** Something `#` offered (FriendsPanelOptions.attachables), staged by the app as a private copy for sending. */
+    private suspend fun attachDocument(key: String): JSONObject {
+        val source = options.attachables ?: throw IllegalStateException("Nothing can be attached here.")
+        val file = source.stage(key)
+        return JSONObject().put("path", file.absolutePath).put("display_name", file.name)
     }
 
     /** A preview or a friend's photo from Friends' own folder, as plugin's `image` (files.rs read_helper_image). */
@@ -148,13 +148,20 @@ class PanelBridge(private val web: WebView, val label: String) {
             .put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))
     }
 
-    /** Open on a received file, any format: the app that opens it on this phone (Friends' own openFile). */
+    /**
+     * Open on a received file: the app's own Open first (FriendsPanelOptions.openFile, e.g. a document in a tab), else
+     * the app that opens it on this phone (Friends' openFile, which says so when none does).
+     */
     private suspend fun openFile(path: String): Boolean {
         if (!FriendsHost.wasOffered(path)) return false
+        options.openFile?.let { own ->
+            val opened = runCatching { own(path) }.getOrDefault(false)
+            if (opened) return true
+        }
         return command("openFile", JSONObject().put("path", path)) != null
     }
 
-    /** Locate on a received file (`files.locate`): the file in SZ Files, selected. */
+    /** Locate on a received file (`files.locate`): SZ Files shows it, selected. */
     private suspend fun locateFile(path: String): Boolean {
         if (!FriendsHost.wasOffered(path)) return false
         return command("locate", JSONObject().put("path", path))?.let { JSONObject(it).optBoolean("done") } == true
@@ -165,7 +172,6 @@ class PanelBridge(private val web: WebView, val label: String) {
         if (!FriendsHost.wasOffered(path)) return false
         return command("share", JSONObject().put("path", path)) != null
     }
-
 }
 
 /** The animal set the core unpacks beside its files (FriendsAnimals/: manifest.json and svg/), as files.rs reads it. */
