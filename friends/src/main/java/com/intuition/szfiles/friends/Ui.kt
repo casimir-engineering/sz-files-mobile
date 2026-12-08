@@ -14,6 +14,10 @@ import com.intuition.szfiles.core.friends.FriendsException
 import com.intuition.szfiles.core.vfs.FileEntry
 import kotlinx.coroutines.launch
 
+/** Friends' jade (DESIGN.md: Friends keeps it in every SZ app), as the theme's tertiary colour. */
+@Composable
+internal fun jade() = MaterialTheme.colorScheme.tertiary
+
 /** DESIGN.md § 21: "Send 3 items" — friends and the person's devices first, then Other apps. */
 @Composable
 internal fun SendSheet(items: List<FileEntry>, nav: Navigator, otherApps: () -> Unit, onDone: () -> Unit) {

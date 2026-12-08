@@ -64,7 +64,7 @@ internal fun SharedWithFriendsPage() {
             }
             for (friend in grants) {
                 item(key = friend.conversationId) {
-                    Text(friend.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    Text(friend.name, style = MaterialTheme.typography.titleSmall, color = jade(),
                         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
                 }
                 items(friend.folders, key = { friend.conversationId + it.folderId }) { g ->
@@ -91,7 +91,7 @@ internal fun SharedWithFriendsPage() {
         HorizontalDivider()
         ListItem(
             headlineContent = { Text("Share a folder…") },
-            leadingContent = { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary) },
+            leadingContent = { Icon(Icons.Rounded.Add, null, tint = jade()) },
             modifier = Modifier.clickable(enabled = ready) { picking = true },
         )
     }
