@@ -11,7 +11,7 @@ tabs and split views, the SZ updater, published in public under casimir-engineer
 |---|---|
 | App name | **SZ Files** |
 | Package | `com.intuition.szfiles` (debug/test builds may add a suffix, see § Build) |
-| Repo | `casimir-engineering/sz-files-mobile`, **public**, GPL-3.0-or-later (Friends core is GPL-3.0) |
+| Repo | `casimir-engineering/sz-files-mobile`, **public**, GPL-3.0-or-later (Friends core is Apache-2.0) |
 | Local checkout | `/Users/raph/Projects/sz-files-mobile` |
 | Min / target SDK | minSdk 29 (Android 10), targetSdk 35 |
 | Signing | `~/.android/debug.keystore` (pass `android`), the key SZ Cast and SZ Tunnel use, so the updater can install over |
