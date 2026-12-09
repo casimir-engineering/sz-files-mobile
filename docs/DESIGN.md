@@ -6,7 +6,8 @@ e-ink), `phone-browser-selection.png`, `phone-search.png`, `tablet-split.png`, `
 this text disagree, this text wins.
 
 Family: SZ Files is the phone version of desktop Shenzhen Files (Nautilus/libadwaita), so it takes libadwaita's
-neutral greys and blue accent. Friends keeps the jade accent it has in every SZ app (Shenzhen 3D, PDF, Files).
+neutral greys and blue accent. Friends is part of the app and looks it: its panel, Settings › Friends and the Send
+and Share sheets take this file's colours (the blue accent included), type, shapes and controls (§ 3, Friends).
 
 ## 1. Principles
 
@@ -59,10 +60,10 @@ Light and dark come from libadwaita 1.7 (window/view/sidebar, blue 3/4 accent) a
 | `onPrimaryContainer` | `#0B3E7A` | `#D2E4FC` | `#FFFFFF` |
 | `secondaryContainer` (M3 uses it for selected chips/drawer items) | = `primaryContainer` | = `primaryContainer` | `#000000` |
 | `onSecondaryContainer` | = `onPrimaryContainer` | = `onPrimaryContainer` | `#FFFFFF` |
-| `tertiary` → **Friends only** (jade) | `#197655` | `#74DFB7` | `#000000` |
-| `onTertiary` | `#FFFFFF` | `#102B22` | `#FFFFFF` |
-| `tertiaryContainer` → friend's shared folder selected, Friends chips | `#D6F1E5` | `#1B3E31` | `#000000` |
-| `onTertiaryContainer` | `#0B3D2B` | `#BFF0DC` | `#FFFFFF` |
+| `tertiary` → no use of its own: = `primary` | `#1C71D8` | `#6AA6EE` | `#000000` |
+| `onTertiary` | `#FFFFFF` | `#08213F` | `#FFFFFF` |
+| `tertiaryContainer` → = `primaryContainer` | `#DCE9FB` | `#1E3A5F` | `#000000` |
+| `onTertiaryContainer` | `#0B3E7A` | `#D2E4FC` | `#FFFFFF` |
 | `error` → destructive buttons, failures | `#C01C28` | `#FF8A80` | `#000000` |
 | `onError` | `#FFFFFF` | `#3B0A0A` | `#FFFFFF` |
 | `errorContainer` / `onErrorContainer` | `#FBE0E0` / `#7A0F16` | `#5C1A1D` / `#FFDAD6` | `#FFFFFF` / `#000000` |
@@ -89,9 +90,13 @@ Rules:
 - Accent (`primary`) appears in: selected rows, the current left-pane place, selected chips, the active tab
   marker, the active pane line, links, one filled button per screen. Nowhere else (no tinted bars, no coloured
   headers).
-- Jade (`tertiary`) appears only in Friends contexts: Friends rows in the left pane, friend avatars' rings, the
-  Send/Share-with-friends sheets' primary button, friends' shared folders. It tells the reader "this goes to a
-  person".
+- **Friends** has no colour of its own: it follows these rules like any other screen. Its unread count, avatar
+  rings (online, already shared) and the Send/Share-with-friends sheets' filled button are `primary`; Friends rows
+  in the left pane are ordinary places. The Friends library draws the panel, Settings › Friends and the sheets
+  from this theme: `szFriendsTheme()` (friends/Screens.kt) is `FriendsTheme.fromMaterial()` (the Material theme
+  above: blue accent, greys, type scale, corners, outlined fields, segmented buttons, `full` buttons, switches,
+  flat surfaces) with SZ Files' own differences: the 56 dp title, menus, dialogs and sheets on `dialog` with the
+  `medium` menu corner, and 1 dp `outline` borders on e-ink where light and dark use tones.
 - Red (`error`) only for destructive confirms (Delete permanently, Empty Trash) and failures. **Delete** (to Trash)
   in the action bar is a normal icon, not red: it is undoable.
 
@@ -184,7 +189,7 @@ scrim. E-ink: no shadows at all; menus, sheets and dialogs get a 2 dp black bord
   - Video: duration pill bottom-right, 4 dp inset, `labelSmall` white on black @ 60 %, corner 4.
   - **Source-app mark** (Downloads, Recent): the source app's launcher icon, 18 dp circle, 2 dp ring of the tile
     background, overlapping the preview's bottom-left corner by 4 dp. Friends-received files show the sender's
-    avatar instead, ring in jade.
+    avatar instead, ring in `primary`.
   - Starred: 14 dp filled star, `onSurfaceVariant`, after the meta text (list) or top-right on tiles (on a 20 dp
     circle of `surface` @ 80 %).
   - Request size = displayed size × density, so a 40 dp thumb decodes at ~120 px.
@@ -386,9 +391,9 @@ Content (`LazyColumn`, 12 top padding):
   Network: the same button disconnects (`LinkOff` is not used; Eject reads as "disconnect" here too).
 - **Servers**: saved, not mounted servers (`Dns`, label = the name the person gave or the host). Then
   "Connect to server…" (`Add`).
-- **Friends**: "Friends" (`People`, opens the Friends panel; trailing unread count `labelSmall` in a jade pill)
-  then one row per friend who shares folders with the person: 24 dp avatar (jade 1.5 dp ring) + "Mei's shared
-  folders". Selected friend rows use `tertiaryContainer`.
+- **Friends**: "Friends" (`People`, opens the Friends panel; trailing unread count `labelSmall` in a `primary` pill)
+  then one row per friend who shares folders with the person: 24 dp avatar (1.5 dp `primary` ring) + "Mei's shared
+  folders". Selected friend rows use `primaryContainer`, as every place does.
 - Bottom (pinned, separated by a 1 dp divider): Settings (`Settings`).
 
 ## 15. Tabs
@@ -500,7 +505,7 @@ The most important dialog in the app: it must be impossible to mistake and impos
   2. **What it asks** (group, `surfaceContainerLow`, `large` corner): one 56 row per permission, icon 24 + text:
      - `Visibility` "See files" + `bodySmall` where: "All your files" or the folder list ("Downloads, Documents").
      - `Edit` in `caution` "Change files" + "Create, rename, move and put in Trash". (Shown only when asked.)
-     - `Send` in `tertiary` "Send files to friends". (Only when asked.)
+     - `Send` in `primary` "Send files to friends". (Only when asked.)
      - Never-asked permissions are not listed.
   3. **Your choice of scope** (only when write was asked): segmented button full width
      `See only | See and change` (initial = what was asked). Under it a `TextButton("Choose folders")` opening a
@@ -526,20 +531,20 @@ The most important dialog in the app: it must be impossible to mistake and impos
 Phone bottom sheet; tablet dialog 480. Opened from a folder's More › Share with friends, or Downloads' overflow.
 
 - Title `titleLarge` "Share “Trip 2026” with friends"; under it the path `SzType.path` `onSurfaceVariant`.
-- "Who can open it" (`titleMedium`): list of friends, rows 56: avatar 40 (jade ring when already shared), name
+- "Who can open it" (`titleMedium`): list of friends, rows 56: avatar 40 (`primary` ring when already shared), name
   `bodyLarge`, last seen `bodySmall`, trailing checkbox. Own devices listed first under "Your devices".
 - "They can" (`titleMedium`): segmented `Look and copy | Also add files` (default **Look and copy**).
 - `bodySmall` `onSurfaceVariant`: "Includes everything inside it. You can stop sharing in Settings › Shared with
   friends."
-- Buttons: `TextButton("Cancel")`, filled **jade** (`tertiary`) `Button("Share")` (disabled until someone is
+- Buttons: `TextButton("Cancel")`, filled `primary` `Button("Share")` (disabled until someone is
   checked).
-- Already-shared folders show a 14 dp `People` mark in jade after the meta text in lists, and the sheet opens with
+- Already-shared folders show a 14 dp `People` mark in `primary` after the meta text in lists, and the sheet opens with
   their current friends checked plus a text button "Stop sharing" in `error`.
 
 ## 21. Share / send sheet (from the action bar)
 
 - Title "Send 3 items" `titleMedium`.
-- Row 1 "Friends and your devices": horizontal row of 64 avatars (jade ring if online) + name `labelMedium` under,
+- Row 1 "Friends and your devices": horizontal row of 64 avatars (`primary` ring if online) + name `labelMedium` under,
   2 lines max; own devices first ("Your MacBook"). Tap → sends at once; the operation shows in the progress
   capsule with Friends' multi-colour bar.
 - Row 2: "Other apps" `ListItem` (`Share` icon) → Android sharesheet. Nothing else.

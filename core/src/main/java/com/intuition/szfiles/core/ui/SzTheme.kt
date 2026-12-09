@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// DESIGN.md §§ 2–6: libadwaita greys and blue accent, jade for Friends, no dynamic colour; e-ink and high-contrast
+// DESIGN.md §§ 2–6: libadwaita greys and blue accent (Friends too), no dynamic colour; e-ink and high-contrast
 // variants. Every module draws with these, so a theme picked in Settings applies everywhere at once.
 
 /** Settings › Appearance. Kept in SharedPreferences so the very first frame is drawn in the right theme. */
@@ -95,8 +95,8 @@ private val Light = lightColorScheme(
     primaryContainer = Color(0xFFDCE9FB), onPrimaryContainer = Color(0xFF0B3E7A),
     secondary = Color(0xFF1C71D8), onSecondary = Color.White,
     secondaryContainer = Color(0xFFDCE9FB), onSecondaryContainer = Color(0xFF0B3E7A),
-    tertiary = Color(0xFF197655), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFD6F1E5), onTertiaryContainer = Color(0xFF0B3D2B),
+    tertiary = Color(0xFF1C71D8), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFDCE9FB), onTertiaryContainer = Color(0xFF0B3E7A),
     error = Color(0xFFC01C28), onError = Color.White,
     errorContainer = Color(0xFFFBE0E0), onErrorContainer = Color(0xFF7A0F16),
     inverseSurface = Color(0xFF2E2E32), inverseOnSurface = Color(0xFFF4F4F6), inversePrimary = Color(0xFF99C1F1),
@@ -116,8 +116,8 @@ private val Dark = darkColorScheme(
     primaryContainer = Color(0xFF1E3A5F), onPrimaryContainer = Color(0xFFD2E4FC),
     secondary = Color(0xFF6AA6EE), onSecondary = Color(0xFF08213F),
     secondaryContainer = Color(0xFF1E3A5F), onSecondaryContainer = Color(0xFFD2E4FC),
-    tertiary = Color(0xFF74DFB7), onTertiary = Color(0xFF102B22),
-    tertiaryContainer = Color(0xFF1B3E31), onTertiaryContainer = Color(0xFFBFF0DC),
+    tertiary = Color(0xFF6AA6EE), onTertiary = Color(0xFF08213F),
+    tertiaryContainer = Color(0xFF1E3A5F), onTertiaryContainer = Color(0xFFD2E4FC),
     error = Color(0xFFFF8A80), onError = Color(0xFF3B0A0A),
     errorContainer = Color(0xFF5C1A1D), onErrorContainer = Color(0xFFFFDAD6),
     inverseSurface = Color(0xFFEDEDF0), inverseOnSurface = Color(0xFF1D1D20), inversePrimary = Color(0xFF1C71D8),
