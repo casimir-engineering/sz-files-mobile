@@ -27,6 +27,9 @@
         android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true">
 
+        <!-- Settings › Choosing files in other apps (ui/ChoosingFiles.kt). -->
+        <meta-data android:name="com.intuition.szfiles.ui.PickerFeature" android:value="szfiles.feature" />
+
         <meta-data
             android:name="com.intuition.updates.repo"
             android:value="casimir-engineering/sz-files-mobile" />
