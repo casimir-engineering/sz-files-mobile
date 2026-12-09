@@ -237,6 +237,99 @@ object FriendsHome {
         return if (home.packageName == context.packageName) Role.Home else Role.Guest(home.packageName)
     }
 
+    /**
+     * The release apps with Friends installed here (enabled), signed like this one, that cannot share this phone's
+     * account yet (a version from before ADR 0030: no HomeService). One of them may hold the person's account, which the home
+     * cannot see until it is updated. Their names, as people see them.
+     */
+    fun outdated(context: Context): List<String> {
+        val suffix = suffixOf(context.packageName)
+        val answering = candidates(context).map { it.packageName }.toSet()
+        return KNOWN.map { if (suffix.isEmpty()) it else "$it.$suffix" }
+            .filter { it != context.packageName && it !in answering }
+            .filter { name ->
+                try {
+                    @Suppress("DEPRECATION")
+                    val info = context.packageManager.getPackageInfo(name, PackageManager.GET_SERVICES)
+                    info.applicationInfo?.enabled != false && sameSigner(context, name) &&
+                        info.services.orEmpty().none { it.name == HomeService::class.java.name }
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            .map { label(context, it) }
+    }
+
+    /** What the Friends panel shows over itself while the account cannot be used here. */
+    sealed class Notice {
+        /** The account is being brought over from the app named `from`. */
+        data class Moving(val from: String) : Notice()
+
+        /** No account here, and the apps named `apps` need an update before theirs can be used here. */
+        data class Outdated(val apps: List<String>) : Notice()
+    }
+
+    private val noticeListeners = java.util.concurrent.CopyOnWriteArrayList<(Notice?) -> Unit>()
+
+    @Volatile
+    var notice: Notice? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            noticeListeners.forEach { it(value) }
+        }
+
+    @Volatile
+    private var clearOnReconnect = false
+
+    /**
+     * An account moves in while the home's core runs: the panel's page shows the old account until its connection is
+     * back with the new one, so a Moving notice set now stays until then ([reconnected]), not only until the move
+     * ends. Call before the move.
+     */
+    fun expectReconnect() {
+        welcomedSince = false
+        clearOnReconnect = true
+    }
+
+    /** The move is over: the notice goes now (it failed: `moved` false), or on reconnection, ten seconds at most. */
+    fun moveEnded(moved: Boolean) {
+        if (!moved || !clearOnReconnect) {
+            clearOnReconnect = false
+            notice = null
+            return
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (clearOnReconnect) {
+                clearOnReconnect = false
+                notice = null
+            }
+        }, 10_000)
+    }
+
+    @Volatile
+    private var welcomedSince = false
+
+    /** The app's own Friends connection said hello again (to the core with the moved account). */
+    fun welcomed() {
+        if (clearOnReconnect) welcomedSince = true
+    }
+
+    /** The app's own Friends connection has the account's state again (its first snapshot after a welcome). */
+    fun reconnected() {
+        if (!clearOnReconnect || !welcomedSince) return
+        clearOnReconnect = false
+        // Time for the page to draw what it was just sent.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ notice = null }, 400)
+    }
+
+    /** Calls `listener` with the notice now and whenever it changes (on any thread); the returned function stops it. */
+    fun watchNotice(listener: (Notice?) -> Unit): () -> Unit {
+        noticeListeners += listener
+        listener(notice)
+        return { noticeListeners -= listener }
+    }
+
     /** The name people see for `packageName` (its launcher label). */
     fun label(context: Context, packageName: String): String = try {
         val pm = context.packageManager
