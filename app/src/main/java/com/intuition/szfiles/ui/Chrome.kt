@@ -156,7 +156,7 @@ fun PaneTopBar(app: AppState, pane: PaneState, first: Boolean, wide: Boolean, sh
             if (first && app.pick == null) for (b in remember { AppGraph.features.toolbarButtons() }) {
                 val n = b.badge?.collectAsState(0)?.value ?: 0
                 IconButton(onClick = { b.onClick(app) }) {
-                    BadgedBox(badge = { if (n > 0) Badge(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary) { Text(if (n > 99) "99+" else "$n") } }) { Icon(IconStyle.line(b.icon), b.label) }
+                    BadgedBox(badge = { if (n > 0) Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Text(if (n > 99) "99+" else "$n") } }) { Icon(IconStyle.line(b.icon), b.label) }
                 }
             }
             if (pane.loc is Loc.Folder) IconButton(onClick = {

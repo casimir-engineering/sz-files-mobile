@@ -404,10 +404,8 @@ private fun PlaceRow(app: AppState, item: PlaceItem, selected: Boolean) {
     var ejecting by remember { mutableStateOf(false) }
     var removeMenu by remember { mutableStateOf(false) }
     val tall = item.usage != null || item.subtitle != null
-    // Friends rows speak in jade: they lead to people (DESIGN.md § 3).
-    val friends = item.id.startsWith("friends")
-    val selBg = if (friends) cs.tertiaryContainer else cs.primaryContainer
-    val selFg = if (friends) cs.onTertiaryContainer else cs.onPrimaryContainer
+    val selBg = cs.primaryContainer
+    val selFg = cs.onPrimaryContainer
     Row(
         Modifier.padding(horizontal = 12.dp).fillMaxWidth().heightIn(min = if (tall) 56.dp else 48.dp)
             .clip(CircleShape)
@@ -424,7 +422,6 @@ private fun PlaceRow(app: AppState, item: PlaceItem, selected: Boolean) {
             if (selected) IconStyle.filled(item.icon) else IconStyle.line(item.icon), null, Modifier.size(20.dp),
             tint = when {
                 selected -> selFg
-                friends && !sz.eink -> cs.tertiary
                 else -> cs.onSurfaceVariant
             },
         )

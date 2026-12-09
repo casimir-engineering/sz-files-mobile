@@ -1,6 +1,5 @@
 package com.intuition.szfiles.friends
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,10 +12,6 @@ import com.intuition.szfiles.core.feature.Navigator
 import com.intuition.szfiles.core.friends.FriendsException
 import com.intuition.szfiles.core.vfs.FileEntry
 import kotlinx.coroutines.launch
-
-/** Friends' jade (DESIGN.md: Friends keeps it in every SZ app), as the theme's tertiary colour. */
-@Composable
-internal fun jade() = MaterialTheme.colorScheme.tertiary
 
 /** DESIGN.md § 21: "Send 3 items" — friends and the person's devices first, then Other apps. */
 @Composable

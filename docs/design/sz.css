@@ -6,7 +6,7 @@
   --background:#FAFAFB; --surface:#FFFFFF; --sc-low:#F4F4F6; --sc:#EBEBED; --sc-high:#E4E4E8; --sc-highest:#DADADF;
   --on-surface:#1E1E22; --on-surface-var:#5E5E66; --outline:#8E8E96; --outline-var:#E2E2E6;
   --primary:#1C71D8; --on-primary:#FFFFFF; --primary-c:#DCE9FB; --on-primary-c:#0B3E7A;
-  --tertiary:#197655; --on-tertiary:#FFFFFF; --tertiary-c:#D6F1E5;
+  --tertiary:#1C71D8; --on-tertiary:#FFFFFF; --tertiary-c:#DCE9FB;
   --error:#C01C28; --caution:#A15C00; --success:#1F8B57; --dialog:#FFFFFF; --track:#E2E2E6;
   --inverse:#2E2E32; --on-inverse:#F4F4F6; --scrim:rgba(0,0,0,.32); --badge-a:.14;
   --t-folder:#3584E4; --t-image:#2190A4; --t-video:#9141AC; --t-audio:#E66100; --t-pdf:#E01B24; --t-doc:#1C71D8;
@@ -17,7 +17,7 @@
   --background:#222226; --surface:#1D1D20; --sc-low:#26262A; --sc:#2E2E32; --sc-high:#36363A; --sc-highest:#404045;
   --on-surface:#F4F4F6; --on-surface-var:#A6A6AF; --outline:#7A7A82; --outline-var:#38383D;
   --primary:#6AA6EE; --on-primary:#08213F; --primary-c:#1E3A5F; --on-primary-c:#D2E4FC;
-  --tertiary:#74DFB7; --on-tertiary:#102B22; --tertiary-c:#1B3E31;
+  --tertiary:#6AA6EE; --on-tertiary:#08213F; --tertiary-c:#1E3A5F;
   --error:#FF8A80; --caution:#F5B83D; --success:#5FD49A; --dialog:#36363A; --track:#38383D;
   --inverse:#EDEDF0; --on-inverse:#1D1D20; --scrim:rgba(0,0,0,.56); --badge-a:.22;
   --t-folder:#62A0EA; --t-image:#5BC8DB; --t-video:#C38ADB; --t-audio:#FFA348; --t-pdf:#FF7B7F; --t-doc:#62A0EA;
