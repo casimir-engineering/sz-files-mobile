@@ -67,6 +67,24 @@
                 <category android:name="android.intent.category.OPENABLE" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <!-- The same without a type (any file). -->
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+            </intent-filter>
+            <!-- "Choose a photo" in other apps: Android asks which app, and "Always" keeps SZ Files. Only media types:
+                 PICK also picks contacts and other things that aren't files. -->
+            <intent-filter>
+                <action android:name="android.intent.action.PICK" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="vnd.android.cursor.dir/image" />
+                <data android:mimeType="vnd.android.cursor.dir/video" />
+                <data android:mimeType="vnd.android.cursor.dir/audio" />
+            </intent-filter>
         </activity>
 
         <!-- "Save to SZ Files" in other apps' share sheets: files land in a folder the person picks. -->
@@ -86,6 +104,18 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity-alias>
+
+        <!-- SZ Files in Android's own file picker (SzDocumentsProvider.kt). Only the system may query it. -->
+        <provider
+            android:name=".SzDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
 
         <provider
             android:name="androidx.core.content.FileProvider"
