@@ -45,7 +45,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val had = hasAccess
         hasAccess = allFilesAccess()
+        if (had != hasAccess) SzDocumentsProvider.accessChanged(this)
     }
 
     private fun startServices() {
