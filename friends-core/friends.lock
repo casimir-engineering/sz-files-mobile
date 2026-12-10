@@ -1,7 +1,7 @@
 # Written by the monorepo's apps/pdf/portable/friends/android/tools/vendor.sh; do not edit. What this module was
 # copied and built from: refresh it with that script, never by hand.
 url=https://github.com/casimir-engineering/shenzhen-apps
-commit=76a9a7f236da38bd601239bb162646ec9c22c91a
-helper_build_number=26120814
-so_arm64_v8a_sha256=729e8aeefe252c828ca74dfaf3837d82cefc416c82cb2cf96b9b79ea0ea270f0
-panel_sha256=f55cadcef3ca7954ecf62b236c6f8a76894e69ea0bb497d7c74df72cbec0f748
+commit=e08357d6cf542ca251adb39a3eb4cde723f10fb1
+helper_build_number=26120815
+so_arm64_v8a_sha256=f12a9775028cfa53971a0462ed4e9b6729f7b3146665cdb0efe651697e03abc6
+panel_sha256=e92dd0c3ff075a2fcceee4ee6bccee08c086cf48a5a6886169c15b86161fb8f4
